@@ -5,10 +5,35 @@ import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { FiPlus, FiSearch, FiBox, FiPrinter, FiLink, FiCheck, FiEdit2, FiMapPin, FiX, FiCpu } from 'react-icons/fi';
 import { QRCodeCanvas } from 'qrcode.react';
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
+import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
 
-function MapClickHandler({ onLocationSelect }) {
-  useMapEvents({
+function QRMapPicker({ lat, lng, onLocationSelect, poleNumber }) {
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  const { isLoaded } = useJsApiLoader({ googleMapsApiKey: apiKey, libraries: ['places'] });
+
+  if (!apiKey) return <div className="h-full flex items-center justify-center bg-gray-50 text-xs text-gray-400">Set VITE_GOOGLE_MAPS_API_KEY for map picker</div>;
+  if (!isLoaded) return <div className="h-full flex items-center justify-center"><div className="animate-spin h-5 w-5 border-2 border-blue-500 rounded-full border-t-transparent" /></div>;
+
+  const center = lat && lng ? { lat: parseFloat(lat), lng: parseFloat(lng) } : { lat: 21.1458, lng: 79.0882 };
+
+  return (
+    <GoogleMap
+      mapContainerStyle={{ width: '100%', height: '100%' }}
+      center={center}
+      zoom={16}
+      options={{ zoomControl: true, streetViewControl: false }}
+      onClick={(e) => {
+        if (e.latLng) onLocationSelect({ lat: e.latLng.lat(), lng: e.latLng.lng() });
+      }}
+    >
+      {lat && lng && <Marker position={{ lat: parseFloat(lat), lng: parseFloat(lng) }} />}
+    </GoogleMap>
+  );
+}
+
+// Legacy placeholder — removed, replaced by QRMapPicker
+function _unused_MapClickHandler() {
+  // useMapEvents removed (Leaflet)
     click(e) { onLocationSelect(e.latlng); },
   });
   return null;
@@ -443,17 +468,12 @@ export default function QRCodeManagement() {
 
               {/* Map for GPS */}
               <div className="rounded-lg overflow-hidden border" style={{ height: '200px' }}>
-                <MapContainer
-                  center={[parseFloat(updateForm.latitude) || 21.1458, parseFloat(updateForm.longitude) || 79.0882]}
-                  zoom={16} style={{ height: '100%', width: '100%' }}>
-                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                  <MapClickHandler onLocationSelect={handleMapClick} />
-                  {updateForm.latitude && updateForm.longitude && (
-                    <Marker position={[parseFloat(updateForm.latitude), parseFloat(updateForm.longitude)]}>
-                      <Popup>Pole #{updateForm.poleNumber}</Popup>
-                    </Marker>
-                  )}
-                </MapContainer>
+                <QRMapPicker
+                  lat={updateForm.latitude}
+                  lng={updateForm.longitude}
+                  onLocationSelect={handleMapClick}
+                  poleNumber={updateForm.poleNumber}
+                />
               </div>
 
               {/* Other info */}

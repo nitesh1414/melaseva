@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { qrCodeAPI } from '../../services/api';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import GoogleMapView from '../../components/GoogleMap';
 import { useTranslation } from 'react-i18next';
 import { FiMapPin, FiAlertCircle, FiNavigation, FiCompass, FiInfo } from 'react-icons/fi';
 
@@ -133,13 +133,12 @@ export default function AssetView() {
 
         {/* Map */}
         {lat && lng && (
-          <div className="card p-0 overflow-hidden" style={{ height: '200px' }}>
-            <MapContainer center={[lat, lng]} zoom={17} style={{ height: '100%', width: '100%' }}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-              <Marker position={[lat, lng]}>
-                <Popup>{asset.assetId}</Popup>
-              </Marker>
-            </MapContainer>
+          <div className="card p-0 overflow-hidden rounded-lg" style={{ height: '200px' }}>
+            <GoogleMapView
+              markers={[{ lat, lng, label: asset.assetId || asset.poleNumber }]}
+              zoom={17}
+              height="200px"
+            />
           </div>
         )}
 

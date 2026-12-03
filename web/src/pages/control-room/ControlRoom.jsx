@@ -3,21 +3,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { complaintAPI, mastersAPI, SOCKET_URL } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import L from 'leaflet';
+import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from '@react-google-maps/api';
 import { io } from 'socket.io-client';
 import {
   FiAlertCircle, FiClock, FiCheckCircle, FiUsers, FiMapPin,
-  FiPhone, FiMessageSquare, FiArrowRight
+  FiPhone, FiMessageSquare, FiArrowRight, FiExternalLink
 } from 'react-icons/fi';
-
-// Fix Leaflet default icon
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-});
 
 const statusColors = {
   NEW: '#3b82f6', RECEIVED: '#6366f1', VERIFICATION: '#8b5cf6',
@@ -25,6 +16,46 @@ const statusColors = {
   CLOSED: '#6b7280', ESCALATED: '#ef4444', REJECTED: '#dc2626',
   REOPENED: '#a855f7', DUPLICATE: '#9ca3af', INVALID: '#9ca3af',
 };
+
+function ControlRoomMap({ points = [], statusColors = {} }) {
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  const { isLoaded } = useJsApiLoader({ googleMapsApiKey: apiKey, libraries: ['places'] });
+  const [selected, setSelected] = useState(null);
+
+  if (!apiKey) {
+    return (
+      <div className="h-full flex items-center justify-center bg-gray-50 text-sm text-gray-500">
+        Set <code className="bg-gray-200 px-1 rounded mx-1">VITE_GOOGLE_MAPS_API_KEY</code> in web/.env
+      </div>
+    );
+  }
+  if (!isLoaded) return <div className="h-full flex items-center justify-center"><div className="animate-spin h-6 w-6 border-2 border-blue-500 rounded-full border-t-transparent" /></div>;
+
+  const center = points.length > 0 ? { lat: points[0].coordinates[1], lng: points[0].coordinates[0] } : { lat: 21.1458, lng: 79.0882 };
+
+  return (
+    <GoogleMap mapContainerStyle={{ width: '100%', height: '100%' }} center={center} zoom={14}
+      options={{ zoomControl: true, streetViewControl: false, fullscreenControl: true }}>
+      {points.map(p => (
+        <Marker key={p.id} position={{ lat: p.coordinates[1], lng: p.coordinates[0] }} onClick={() => setSelected(p)} />
+      ))}
+      {selected && (
+        <InfoWindow position={{ lat: selected.coordinates[1], lng: selected.coordinates[0] }} onCloseClick={() => setSelected(null)}>
+          <div style={{ minWidth: 160 }} className="text-sm">
+            <strong>{selected.complaintNumber}</strong><br />
+            {selected.category}<br />
+            Status: {selected.status}<br />
+            Priority: {selected.priority}
+            <a href={`https://www.google.com/maps?q=${selected.coordinates[1]},${selected.coordinates[0]}`} target="_blank" rel="noopener noreferrer"
+              className="mt-1 inline-flex items-center text-blue-600 hover:underline text-xs">
+              Google Maps <FiExternalLink size={10} className="ml-1" />
+            </a>
+          </div>
+        </InfoWindow>
+      )}
+    </GoogleMap>
+  );
+}
 
 export default function ControlRoom() {
   const user = useAuthStore((state) => state.user);
@@ -231,34 +262,8 @@ export default function ControlRoom() {
         {/* Map and Detail */}
         <div className="lg:col-span-2 space-y-4">
           {/* Map */}
-          <div className="card p-0 overflow-hidden" style={{ height: '400px' }}>
-            <MapContainer
-              center={[22.7196, 75.8577]}
-              zoom={14}
-              style={{ height: '100%', width: '100%' }}
-            >
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-              {(mapData || []).map((point) => (
-                <Marker
-                  key={point.id}
-                  position={[point.coordinates[1], point.coordinates[0]]}
-                  icon={L.divIcon({
-                    className: 'custom-marker',
-                    html: `<div style="background:${statusColors[point.status]};width:12px;height:12px;border-radius:50%;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></div>`,
-                    iconSize: [12, 12],
-                  })}
-                >
-                  <Popup>
-                    <div className="text-sm">
-                      <strong>{point.complaintNumber}</strong><br />
-                      {point.category}<br />
-                      Status: {point.status}<br />
-                      Priority: {point.priority}
-                    </div>
-                  </Popup>
-                </Marker>
-              ))}
-            </MapContainer>
+          <div className="card p-0 overflow-hidden rounded-lg" style={{ height: '400px' }}>
+            <ControlRoomMap points={mapData || []} statusColors={statusColors} />
           </div>
 
           {/* Complaint Detail */}

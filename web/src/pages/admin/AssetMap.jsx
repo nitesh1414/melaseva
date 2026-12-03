@@ -1,25 +1,9 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MapContainer, TileLayer, Marker, Popup, LayersControl } from 'react-leaflet';
+import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from '@react-google-maps/api';
 import { assetAPI, facilityAPI, complaintAPI, qrCodeAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
-import L from 'leaflet';
-
-const { BaseLayer, Overlay } = LayersControl;
-
-const createIcon = (color) => L.divIcon({
-  className: 'custom-marker',
-  html: `<div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></div>`,
-  iconSize: [14, 14],
-});
-
-const createQRIcon = (bound) => L.divIcon({
-  className: 'qr-marker',
-  html: `<div style="background:${bound ? '#1d4ed8' : '#f59e0b'};width:18px;height:18px;border-radius:4px;border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">
-    <span style="color:white;font-size:10px;font-weight:bold;">QR</span>
-  </div>`,
-  iconSize: [18, 18],
-});
+import { FiExternalLink } from 'react-icons/fi';
 
 const typeColors = {
   ELECTRICAL_POLE: '#f59e0b', STREET_LIGHT: '#fbbf24', DISTRIBUTION_BOX: '#ef4444',
@@ -38,6 +22,10 @@ export default function AssetMap() {
   const eventId = user?.event?._id || user?.event;
   const [layers, setLayers] = useState({ assets: true, qrCodes: true, facilities: true, complaints: false });
   const [assetTypeFilter, setAssetTypeFilter] = useState('');
+  const [selected, setSelected] = useState(null);
+
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  const { isLoaded } = useJsApiLoader({ googleMapsApiKey: apiKey, libraries: ['places'] });
 
   const { data: assets } = useQuery({
     queryKey: ['assetMap', eventId, assetTypeFilter],
@@ -63,6 +51,52 @@ export default function AssetMap() {
     enabled: !!eventId && layers.complaints,
   });
 
+  // Build all markers for the map
+  const allMarkers = [];
+  if (layers.assets) {
+    (assets || []).forEach(a => allMarkers.push({
+      id: `a_${a.id}`, type: 'asset', lat: a.coordinates[1], lng: a.coordinates[0],
+      color: typeColors[a.assetType] || '#6b7280',
+      info: { title: a.assetId, lines: [`Type: ${a.assetType?.replace(/_/g, ' ')}`, `Pole: ${a.poleNumber || 'N/A'}`, `Status: ${a.status}`] },
+    }));
+  }
+  if (layers.qrCodes) {
+    (qrCodeMapData || []).forEach(qr => allMarkers.push({
+      id: `qr_${qr.id}`, type: 'qr', lat: qr.coordinates[1], lng: qr.coordinates[0],
+      color: qr.bindingStatus === 'BOUND' ? '#1d4ed8' : '#f59e0b',
+      info: { title: `QR: ${qr.code}`, lines: [`Pole #${qr.poleNumber}`, `Status: ${qr.bindingStatus}`, qr.assetId ? `Asset: ${qr.assetId}` : null].filter(Boolean) },
+    }));
+  }
+  if (layers.facilities) {
+    (facilities || []).forEach(f => allMarkers.push({
+      id: `f_${f.id}`, type: 'facility', lat: f.coordinates[1], lng: f.coordinates[0],
+      color: '#06b6d4',
+      info: { title: f.name, lines: [`Type: ${f.type}`, f.contactNumber || null].filter(Boolean) },
+    }));
+  }
+  if (layers.complaints) {
+    (complaints || []).forEach(c => allMarkers.push({
+      id: `c_${c.id}`, type: 'complaint', lat: c.coordinates[1], lng: c.coordinates[0],
+      color: complaintStatusColors[c.status] || '#6b7280',
+      info: { title: c.complaintNumber, lines: [c.category, `Status: ${c.status}`, `Priority: ${c.priority}`] },
+    }));
+  }
+
+  const center = allMarkers.length > 0 ? { lat: allMarkers[0].lat, lng: allMarkers[0].lng } : { lat: 21.1458, lng: 79.0882 };
+
+  if (!apiKey) {
+    return (
+      <div className="card text-center py-12">
+        <p className="text-gray-500">Set <code className="bg-gray-100 px-1 rounded">VITE_GOOGLE_MAPS_API_KEY</code> in <code className="bg-gray-100 px-1 rounded">web/.env</code> to enable map</p>
+        <p className="text-sm text-gray-400 mt-2">{allMarkers.length} points to display</p>
+      </div>
+    );
+  }
+
+  if (!isLoaded) {
+    return <div className="flex justify-center py-12"><div className="animate-spin h-8 w-8 border-2 border-primary-600 rounded-full border-t-transparent" /></div>;
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-4">
@@ -83,42 +117,41 @@ export default function AssetMap() {
         </div>
       </div>
 
-      <div className="card p-0 overflow-hidden" style={{ height: 'calc(100vh - 200px)' }}>
-        <MapContainer center={[22.7196, 75.8577]} zoom={14} style={{ height: '100%', width: '100%' }}>
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; OpenStreetMap' />
-          
-          {layers.assets && (assets || []).map(a => (
-            <Marker key={a.id} position={[a.coordinates[1], a.coordinates[0]]} icon={createIcon(typeColors[a.assetType] || '#6b7280')}>
-              <Popup><div className="text-sm"><strong>{a.assetId}</strong><br/>Type: {a.assetType?.replace(/_/g, ' ')}<br/>Pole: {a.poleNumber || 'N/A'}<br/>Status: {a.status}</div></Popup>
-            </Marker>
+      <div className="card p-0 overflow-hidden rounded-lg" style={{ height: 'calc(100vh - 200px)' }}>
+        <GoogleMap
+          mapContainerStyle={{ width: '100%', height: '100%' }}
+          center={center}
+          zoom={14}
+          options={{ zoomControl: true, streetViewControl: false, fullscreenControl: true }}
+        >
+          {allMarkers.map(m => (
+            <Marker
+              key={m.id}
+              position={{ lat: m.lat, lng: m.lng }}
+              onClick={() => setSelected(m)}
+            />
           ))}
 
-          {layers.qrCodes && (qrCodeMapData || []).map(qr => (
-            <Marker key={qr.id} position={[qr.coordinates[1], qr.coordinates[0]]} icon={createQRIcon(qr.bindingStatus === 'BOUND')}>
-              <Popup>
-                <div className="text-sm">
-                  <strong>QR: {qr.code}</strong><br/>
-                  Pole #{qr.poleNumber}<br/>
-                  Status: {qr.bindingStatus}<br/>
-                  {qr.assetId && <>Asset: {qr.assetId}</>}
-                  {qr.assetType && <><br/>Type: {qr.assetType?.replace(/_/g, ' ')}</>}
-                </div>
-              </Popup>
-            </Marker>
-          ))}
-
-          {layers.facilities && (facilities || []).map(f => (
-            <Marker key={f.id} position={[f.coordinates[1], f.coordinates[0]]} icon={createIcon(typeColors[f.type] || '#06b6d4')}>
-              <Popup><div className="text-sm"><strong>{f.name}</strong><br/>Type: {f.type}<br/>{f.contactNumber || ''}</div></Popup>
-            </Marker>
-          ))}
-
-          {layers.complaints && (complaints || []).map(c => (
-            <Marker key={c.id} position={[c.coordinates[1], c.coordinates[0]]} icon={createIcon(complaintStatusColors[c.status] || '#6b7280')}>
-              <Popup><div className="text-sm"><strong>{c.complaintNumber}</strong><br/>{c.category}<br/>Status: {c.status}<br/>Priority: {c.priority}</div></Popup>
-            </Marker>
-          ))}
-        </MapContainer>
+          {selected && (
+            <InfoWindow
+              position={{ lat: selected.lat, lng: selected.lng }}
+              onCloseClick={() => setSelected(null)}
+            >
+              <div style={{ minWidth: 160 }} className="text-sm">
+                <strong>{selected.info.title}</strong>
+                {selected.info.lines.map((line, i) => <div key={i} className="text-gray-600">{line}</div>)}
+                <a
+                  href={`https://www.google.com/maps?q=${selected.lat},${selected.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex items-center text-blue-600 hover:underline text-xs"
+                >
+                  Open in Google Maps <FiExternalLink size={10} className="ml-1" />
+                </a>
+              </div>
+            </InfoWindow>
+          )}
+        </GoogleMap>
       </div>
     </div>
   );

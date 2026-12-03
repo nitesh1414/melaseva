@@ -4,12 +4,12 @@ import api, { complaintAPI, mastersAPI, userAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import { useState, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import {
   FiArrowLeft, FiClock, FiUser, FiMapPin, FiPhone, FiCheck,
   FiAlertTriangle, FiUserPlus, FiUpload, FiX, FiCamera, FiImage, FiBox,
-  FiFile, FiFileText
+  FiFile, FiFileText, FiExternalLink
 } from 'react-icons/fi';
+import GoogleMapView, { CoordinateLink } from '../../components/GoogleMap';
 
 export default function ComplaintDetail() {
   const { id } = useParams();
@@ -247,6 +247,12 @@ export default function ComplaintDetail() {
               <div><FiUser className="inline mr-2 text-gray-400" /><span className="font-medium">{c.complainant?.name}</span></div>
               <div><FiPhone className="inline mr-2 text-gray-400" /><a href={`tel:${c.complainant?.mobile}`} className="text-primary-600 font-medium">{c.complainant?.mobile}</a></div>
               {c.complainant?.email && <div><span className="text-gray-500">Email:</span> <span className="font-medium">{c.complainant.email}</span></div>}
+              {userLoc?.coordinates && (
+                <div className="col-span-2">
+                  <span className="text-gray-500"><FiMapPin className="inline mr-2 text-gray-400" />Complainant Location:</span>{' '}
+                  <CoordinateLink lat={userLoc.coordinates[1]} lng={userLoc.coordinates[0]} label={c.source} />
+                </div>
+              )}
             </div>
           </div>
 
@@ -287,9 +293,9 @@ export default function ComplaintDetail() {
                         <p><span className="text-gray-500">Scan Count:</span> <span className="font-medium">{boundQrCode.scanCount}</span></p>
                       )}
                       {boundQrCode?.location?.coordinates && (
-                        <p className="text-xs font-mono text-blue-600 mt-2 bg-blue-100 rounded px-2 py-1">
-                          📍 {boundQrCode.location.coordinates[1]?.toFixed(6)}, {boundQrCode.location.coordinates[0]?.toFixed(6)}
-                        </p>
+                        <div className="mt-2 bg-blue-100 rounded px-2 py-1">
+                          <CoordinateLink lat={boundQrCode.location.coordinates[1]} lng={boundQrCode.location.coordinates[0]} />
+                        </div>
                       )}
                     </div>
                   </div>
@@ -318,9 +324,9 @@ export default function ComplaintDetail() {
                       )}
                       {boundAsset.department?.name && <p><span className="text-gray-500">Dept:</span> {boundAsset.department.name}</p>}
                       {boundAsset.location?.coordinates && (
-                        <p className="text-xs font-mono text-purple-600 mt-2 bg-purple-100 rounded px-2 py-1">
-                          📍 {boundAsset.location.coordinates[1]?.toFixed(6)}, {boundAsset.location.coordinates[0]?.toFixed(6)}
-                        </p>
+                        <div className="mt-2 bg-purple-100 rounded px-2 py-1">
+                          <CoordinateLink lat={boundAsset.location.coordinates[1]} lng={boundAsset.location.coordinates[0]} />
+                        </div>
                       )}
                     </div>
                   </div>
@@ -331,9 +337,9 @@ export default function ComplaintDetail() {
                   <div className="bg-green-50 rounded-lg p-3 border border-green-200">
                     <p className="text-xs text-green-500 font-semibold mb-2 uppercase tracking-wide">Complainant Location</p>
                     <div className="text-sm space-y-1">
-                      <p className="text-xs font-mono text-green-600 bg-green-100 rounded px-2 py-1">
-                        📍 {userLoc.coordinates[1]?.toFixed(6)}, {userLoc.coordinates[0]?.toFixed(6)}
-                      </p>
+                      <div className="bg-green-100 rounded px-2 py-1">
+                        <CoordinateLink lat={userLoc.coordinates[1]} lng={userLoc.coordinates[0]} />
+                      </div>
                       {c.source === 'WEB' && <p className="text-xs text-gray-400 mt-1">Captured from browser GPS</p>}
                       {c.source === 'MOBILE' && <p className="text-xs text-gray-400 mt-1">Captured from mobile device</p>}
                     </div>
@@ -359,19 +365,14 @@ export default function ComplaintDetail() {
 
           {/* Map */}
           {c.location?.coordinates && (
-            <div className="card p-0 overflow-hidden" style={{ height: '300px' }}>
-              <MapContainer
-                center={[c.location.coordinates[1], c.location.coordinates[0]]}
+            <div className="card p-0 overflow-hidden rounded-lg" style={{ height: '300px' }}>
+              <GoogleMapView
+                markers={[
+                  { lat: c.location.coordinates[1], lng: c.location.coordinates[0], label: c.complaintNumber },
+                ]}
                 zoom={16}
-                style={{ height: '100%', width: '100%' }}
-              >
-                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                <Marker position={[c.location.coordinates[1], c.location.coordinates[0]]}>
-                  <Popup>
-                    <strong>{c.complaintNumber}</strong><br />{c.category}
-                  </Popup>
-                </Marker>
-              </MapContainer>
+                height="300px"
+              />
             </div>
           )}
 
