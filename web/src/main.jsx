@@ -10,7 +10,10 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
+      staleTime: 30000,       // Data considered fresh for 30s — no duplicate refetches
+      gcTime: 5 * 60 * 1000,  // Keep unused cache for 5 min
       refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   },
 });

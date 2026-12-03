@@ -46,6 +46,7 @@ export default function ControlRoom() {
       sort: '-createdAt',
     }).then(res => res.data),
     enabled: !!eventId,
+    staleTime: 15000,
   });
 
   // Fetch departments
@@ -64,20 +65,22 @@ export default function ControlRoom() {
     enabled: !!eventId,
   });
 
-  // Fetch map data
+  // Fetch map data (socket handles real-time; poll every 60s as fallback)
   const { data: mapData } = useQuery({
     queryKey: ['complaintMap', eventId],
     queryFn: () => complaintAPI.map(eventId).then(res => res.data.data),
     enabled: !!eventId,
-    refetchInterval: 10000,
+    staleTime: 30000,
+    refetchInterval: 60000,
   });
 
-  // Fetch dashboard stats
+  // Fetch dashboard stats (socket handles real-time; poll every 60s as fallback)
   const { data: statsData } = useQuery({
     queryKey: ['crStats', eventId],
     queryFn: () => complaintAPI.dashboard(eventId).then(res => res.data.data),
     enabled: !!eventId,
-    refetchInterval: 15000,
+    staleTime: 30000,
+    refetchInterval: 60000,
   });
 
   // Socket for real-time updates
@@ -87,9 +90,15 @@ export default function ControlRoom() {
       if (eventId) socket.emit('join_event', eventId);
     });
     socket.on('notification', () => {
-      queryClient.invalidateQueries(['controlRoom', eventId]);
-      queryClient.invalidateQueries(['crStats', eventId]);
-      queryClient.invalidateQueries(['complaintMap', eventId]);
+      queryClient.invalidateQueries({ queryKey: ['crStats', eventId] });
+      queryClient.invalidateQueries({ queryKey: ['complaintMap', eventId] });
+      // Invalidate all complaint queries for this event
+      queryClient.invalidateQueries({ predicate: (query) => {
+        const key = query.queryKey;
+        return Array.isArray(key) && key[1] === eventId && (
+          key[0] === 'complaints' || key[0] === 'complaint'
+        );
+      }});
     });
     return () => socket.disconnect();
   }, [eventId, queryClient]);
@@ -100,7 +109,14 @@ export default function ControlRoom() {
     onSuccess: () => {
       toast.success('Complaint assigned successfully');
       setAssignModal(false);
-      queryClient.invalidateQueries(['controlRoom', eventId]);
+      queryClient.invalidateQueries({ queryKey: ['crStats', eventId] });
+      queryClient.invalidateQueries({ queryKey: ['complaintMap', eventId] });
+      queryClient.invalidateQueries({ predicate: (query) => {
+        const key = query.queryKey;
+        return Array.isArray(key) && key[1] === eventId && (
+          key[0] === 'complaints' || key[0] === 'complaint'
+        );
+      }});
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Assignment failed'),
   });

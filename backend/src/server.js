@@ -55,18 +55,30 @@ if (config.NODE_ENV !== 'test') {
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 500,
+  max: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
   message: { success: false, message: 'Too many requests, please try again later.' },
+  // Skip rate limiting for authenticated API routes (have their own limits)
+  skip: (req) => req.headers.authorization,
 });
 app.use('/api/', limiter);
 
-// Stricter rate limit for public complaint API
+// Stricter rate limit for PUBLIC (unauthenticated) complaint endpoints only
 const publicLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
   message: { success: false, message: 'Too many requests. Please try again later.' },
 });
-app.use('/api/complaints', publicLimiter);
+// Apply only to public complaint routes, not dashboard/map/etc.
+app.use('/api/complaints/track', publicLimiter);
+app.use('/api/complaints', (req, res, next) => {
+  // Only rate-limit unauthenticated requests (public complaint creation)
+  if (req.headers.authorization) return next();
+  return publicLimiter(req, res, next);
+});
 
 // Serve uploaded files
 const uploadsDir = path.join(__dirname, '..', 'uploads');
