@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, Fragment } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { complaintAPI, mastersAPI, userAPI } from '../../services/api';
@@ -164,8 +164,8 @@ export default function ComplaintList() {
                 <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">No complaints found</td></tr>
               ) : (
                 complaints.map((c) => (
-                  <>
-                    <tr key={c._id} className="hover:bg-gray-50">
+                  <Fragment key={c._id}>
+                    <tr className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-sm font-mono font-semibold text-primary-700">
                         {c.complaintNumber}
                       </td>
@@ -261,7 +261,7 @@ export default function ComplaintList() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))
               )}
             </tbody>

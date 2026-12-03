@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import api, { complaintAPI, qrCodeAPI, mastersAPI } from '../../services/api';
+import api, { complaintAPI, qrCodeAPI } from '../../services/api';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { FiAlertCircle, FiCheckCircle, FiMapPin, FiArrowLeft } from 'react-icons/fi';
+import { FiAlertCircle, FiCheckCircle, FiMapPin, FiArrowLeft, FiCamera, FiX, FiImage, FiUpload } from 'react-icons/fi';
 
 export default function PublicComplaint() {
   const [searchParams] = useSearchParams();
@@ -19,6 +19,29 @@ export default function PublicComplaint() {
     department: '', category: '', description: '', priority: 'MEDIUM',
     asset: assetId || '', event: '',
   });
+  const [photos, setPhotos] = useState([]); // { file, preview, location }
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraStream, setCameraStream] = useState(null);
+  const [userLocation, setUserLocation] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  // Get user location on mount
+  useEffect(() => {
+    if (navigator.geolocation) {
+      setLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setUserLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy });
+          setLocating(false);
+        },
+        () => setLocating(false),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+  }, []);
 
   // Fetch QR/asset info
   const { data: qrData } = useQuery({
@@ -27,7 +50,6 @@ export default function PublicComplaint() {
     enabled: !!assetCode,
   });
 
-  // Pre-fill from QR scan data
   useEffect(() => {
     if (qrData) {
       setFormData(prev => ({
@@ -39,21 +61,18 @@ export default function PublicComplaint() {
     }
   }, [qrData]);
 
-  // Fetch departments (PUBLIC endpoint - no auth needed)
   const { data: departments } = useQuery({
     queryKey: ['publicDepts', formData.event],
     queryFn: () => api.get('/masters/public/departments', { params: { event: formData.event } }).then(res => res.data.data),
     enabled: !!formData.event,
   });
 
-  // Fetch categories (PUBLIC endpoint - no auth needed)
   const { data: categories } = useQuery({
     queryKey: ['publicCats', formData.event, formData.department],
     queryFn: () => api.get('/masters/public/complaint-categories', { params: { event: formData.event, department: formData.department } }).then(res => res.data.data),
     enabled: !!formData.event && !!formData.department,
   });
 
-  // Fetch ALL categories if no department selected (for fallback)
   const { data: allCategories } = useQuery({
     queryKey: ['publicAllCats', formData.event],
     queryFn: () => api.get('/masters/public/complaint-categories', { params: { event: formData.event } }).then(res => res.data.data),
@@ -61,6 +80,80 @@ export default function PublicComplaint() {
   });
 
   const displayCategories = categories || allCategories || [];
+
+  // Camera functions
+  const openCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      setCameraStream(stream);
+      setCameraOpen(true);
+      // Small delay to attach stream
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play();
+        }
+      }, 100);
+    } catch (err) {
+      toast.error('Camera access denied. Please allow camera permissions.');
+    }
+  };
+
+  const capturePhoto = () => {
+    if (!videoRef.current || !canvasRef.current) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      // Create a file with timestamp name
+      const file = new File([blob], `complaint_${Date.now()}.jpg`, { type: 'image/jpeg' });
+      setPhotos(prev => [...prev, {
+        file,
+        preview: canvas.toDataURL('image/jpeg', 0.7),
+        location: userLocation,
+        timestamp: new Date().toISOString(),
+      }]);
+      toast.success('Photo captured with location');
+      closeCamera();
+    }, 'image/jpeg', 0.85);
+  };
+
+  const closeCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(track => track.stop());
+      setCameraStream(null);
+    }
+    setCameraOpen(false);
+  };
+
+  const removePhoto = (index) => {
+    setPhotos(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleFileUpload = (e) => {
+    const files = Array.from(e.target.files);
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setPhotos(prev => [...prev, {
+          file,
+          preview: ev.target.result,
+          location: userLocation,
+          timestamp: new Date().toISOString(),
+        }]);
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = ''; // Reset so same file can be selected again
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -76,31 +169,69 @@ export default function PublicComplaint() {
       toast.error('Please describe the issue');
       return;
     }
-    if (!formData.department) {
-      toast.error('Please select a department');
-      return;
-    }
 
-    // Build submission data
-    const submitData = {
-      ...formData,
-      category: formData.category || formData.description.substring(0, 30),
-    };
+    // Determine location: QR location > user GPS location
+    const finalLocation = qrData?.location?.coordinates
+      ? { latitude: qrData.location.coordinates[1], longitude: qrData.location.coordinates[0] }
+      : userLocation || null;
 
-    // Add QR location if available
-    if (qrData?.location?.coordinates) {
-      submitData.userLocation = {
-        latitude: qrData.location.coordinates[1],
-        longitude: qrData.location.coordinates[0],
+    // Build multipart form data if we have photos
+    if (photos.length > 0) {
+      const formPayload = new FormData();
+      formPayload.append('complainantName', formData.complainant.name);
+      formPayload.append('complainantMobile', formData.complainant.mobile);
+      formPayload.append('complainantEmail', formData.complainant.email || '');
+      formPayload.append('department', formData.department);
+      formPayload.append('category', formData.category || formData.description.substring(0, 30));
+      formPayload.append('description', formData.description);
+      formPayload.append('priority', formData.priority);
+      formPayload.append('source', 'WEB');
+      if (formData.event) formPayload.append('event', formData.event);
+      if (formData.asset) formPayload.append('asset', formData.asset);
+      if (finalLocation) {
+        formPayload.append('userLocation', JSON.stringify(finalLocation));
+      }
+      // Attach photos
+      photos.forEach((p, i) => {
+        formPayload.append('attachments', p.file);
+        if (p.location) {
+          formPayload.append(`photoLocations`, JSON.stringify({
+            index: i,
+            latitude: p.location.latitude,
+            longitude: p.location.longitude,
+          }));
+        }
+      });
+
+      try {
+        const response = await api.post('/complaints/public', formPayload, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        setComplaintNumber(response.data.data.complaintNumber);
+        setStep('success');
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Failed to register complaint');
+      }
+    } else {
+      // No photos — use JSON
+      const submitData = {
+        ...formData,
+        category: formData.category || formData.description.substring(0, 30),
+        complainantName: formData.complainant.name,
+        complainantMobile: formData.complainant.mobile,
+        complainantEmail: formData.complainant.email,
+        source: 'WEB',
       };
-    }
+      if (finalLocation) submitData.userLocation = finalLocation;
+      delete submitData.complainant;
 
-    try {
-      const response = await complaintAPI.create(submitData);
-      setComplaintNumber(response.data.data.complaintNumber);
-      setStep('success');
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to register complaint');
+      try {
+        const response = await api.post('/complaints/public', submitData);
+        setComplaintNumber(response.data.data.complaintNumber);
+        setStep('success');
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Failed to register complaint');
+      }
     }
   };
 
@@ -110,7 +241,6 @@ export default function PublicComplaint() {
     localStorage.setItem('language', newLang);
   };
 
-  // Pole info from QR
   const poleNumber = qrData?.qrCode?.poleNumber || qrData?.asset?.poleNumber;
   const qrLocation = qrData?.location?.coordinates;
 
@@ -139,6 +269,31 @@ export default function PublicComplaint() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Camera Modal */}
+      {cameraOpen && (
+        <div className="fixed inset-0 z-50 bg-black flex flex-col">
+          <div className="flex items-center justify-between p-4 bg-black/80">
+            <span className="text-white font-medium">Capture Photo</span>
+            <button onClick={closeCamera} className="text-white p-2"><FiX size={24} /></button>
+          </div>
+          <div className="flex-1 flex items-center justify-center bg-black relative">
+            <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+            {userLocation && (
+              <div className="absolute bottom-4 left-4 bg-black/60 text-green-400 text-xs px-3 py-1.5 rounded-full flex items-center">
+                <FiMapPin className="mr-1" size={12} />
+                {userLocation.latitude.toFixed(5)}, {userLocation.longitude.toFixed(5)}
+              </div>
+            )}
+          </div>
+          <div className="p-6 bg-black/80 flex justify-center">
+            <button onClick={capturePhoto} className="w-16 h-16 bg-white rounded-full border-4 border-gray-300 active:scale-90 transition-transform flex items-center justify-center">
+              <div className="w-12 h-12 bg-white rounded-full border-2 border-gray-400" />
+            </button>
+          </div>
+          <canvas ref={canvasRef} className="hidden" />
+        </div>
+      )}
+
       <div className="bg-primary-800 text-white p-4">
         <div className="max-w-lg mx-auto flex items-center justify-between">
           <div className="flex items-center">
@@ -168,13 +323,22 @@ export default function PublicComplaint() {
               {qrData.label?.roadName && <p><strong>Road:</strong> {qrData.label.roadName}</p>}
               {qrData.label?.sectorName && <p><strong>Sector:</strong> {qrData.label.sectorName}</p>}
               {qrLocation && (
-                <p className="text-xs font-mono">
-                  📍 {qrLocation[1]?.toFixed(6)}, {qrLocation[0]?.toFixed(6)}
-                </p>
+                <p className="text-xs font-mono">📍 {qrLocation[1]?.toFixed(6)}, {qrLocation[0]?.toFixed(6)}</p>
               )}
             </div>
           </div>
         )}
+
+        {/* Location Status */}
+        <div className="flex items-center text-xs mb-4 px-1">
+          {locating ? (
+            <span className="text-amber-600 flex items-center"><div className="animate-spin h-3 w-3 border border-amber-500 rounded-full border-t-transparent mr-1.5" /> Getting your location...</span>
+          ) : userLocation ? (
+            <span className="text-green-600 flex items-center"><FiMapPin className="mr-1" size={12} /> Location captured ({userLocation.latitude.toFixed(4)}, {userLocation.longitude.toFixed(4)})</span>
+          ) : (
+            <span className="text-gray-400 flex items-center"><FiMapPin className="mr-1" size={12} /> Location not available — photos won't have GPS data</span>
+          )}
+        </div>
 
         <form onSubmit={handleSubmit} className="card space-y-4">
           <div>
@@ -203,7 +367,6 @@ export default function PublicComplaint() {
             </select>
           </div>
 
-          {/* Category - always show, with "Other" as fallback */}
           <div>
             <label className="label">{t('category')}</label>
             {displayCategories.length > 0 ? (
@@ -215,7 +378,7 @@ export default function PublicComplaint() {
               </select>
             ) : (
               <p className="text-sm text-gray-500 italic">
-                {formData.department ? 'No specific categories for this department. Just describe your issue below.' : 'Select a department first to see categories.'}
+                {formData.department ? 'No specific categories. Just describe your issue below.' : 'Select a department first.'}
               </p>
             )}
           </div>
@@ -234,6 +397,49 @@ export default function PublicComplaint() {
             <textarea className="input" rows={4} placeholder="Describe the issue in detail..."
               value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} required />
           </div>
+
+          {/* Photo Capture Section */}
+          <div>
+            <label className="label flex items-center">
+              <FiCamera className="mr-1" /> Evidence Photos
+              <span className="text-gray-400 font-normal ml-1">(with location)</span>
+            </label>
+            <div className="flex gap-2 mb-3">
+              <button type="button" onClick={openCamera}
+                className="flex-1 flex items-center justify-center gap-2 py-3 border-2 border-dashed border-primary-300 rounded-lg text-primary-700 hover:bg-primary-50 transition-colors">
+                <FiCamera size={20} />
+                <span className="text-sm font-medium">Capture Photo</span>
+              </button>
+              <button type="button" onClick={() => fileInputRef.current?.click()}
+                className="flex-1 flex items-center justify-center gap-2 py-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors">
+                <FiUpload size={20} />
+                <span className="text-sm font-medium">Upload</span>
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileUpload} />
+            </div>
+
+            {/* Photo previews */}
+            {photos.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {photos.map((p, i) => (
+                  <div key={i} className="relative group">
+                    <img src={p.preview} alt={`Photo ${i + 1}`} className="w-full h-24 object-cover rounded-lg border" />
+                    {p.location && (
+                      <div className="absolute bottom-1 left-1 bg-black/60 text-green-400 text-[10px] px-1.5 py-0.5 rounded-full flex items-center">
+                        <FiMapPin size={8} className="mr-0.5" /> GPS
+                      </div>
+                    )}
+                    <button type="button" onClick={() => removePhoto(i)}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <FiX size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-gray-400 mt-2">Photos are optional. GPS location will be embedded automatically.</p>
+          </div>
+
           <button type="submit" className="w-full btn-primary py-3 text-lg">{t('submit')} Complaint</button>
         </form>
 

@@ -433,11 +433,14 @@ exports.updateComplaintStatus = async (req, res) => {
         actionTaken: req.body.actionTaken,
         resolvedBy: req.user._id,
         resolvedAt: new Date(),
-        gps: req.body.resolutionGps ? {
-          type: 'Point',
-          coordinates: [req.body.resolutionGps.longitude, req.body.resolutionGps.latitude],
-        } : null,
       };
+      // Only set GPS if valid coordinates provided
+      if (req.body.resolutionGps?.latitude && req.body.resolutionGps?.longitude) {
+        complaint.resolution.gps = {
+          type: 'Point',
+          coordinates: [parseFloat(req.body.resolutionGps.longitude), parseFloat(req.body.resolutionGps.latitude)],
+        };
+      }
     }
 
     // Handle closure
@@ -521,21 +524,34 @@ exports.resolveComplaint = async (req, res) => {
       actionTaken,
       resolvedBy: req.user._id,
       resolvedAt: new Date(),
-      gps: gps ? {
-        type: 'Point',
-        coordinates: [gps.longitude, gps.latitude],
-      } : null,
     };
+    // Only set GPS if valid coordinates provided
+    if (gps?.latitude && gps?.longitude) {
+      complaint.resolution.gps = {
+        type: 'Point',
+        coordinates: [parseFloat(gps.longitude), parseFloat(gps.latitude)],
+      };
+    }
 
-    // Handle resolution photo
-    if (req.file) {
-      complaint.resolution.photograph = `/uploads/complaints/${req.file.filename}`;
-      complaint.attachments.push({
-        url: `/uploads/complaints/${req.file.filename}`,
-        type: 'resolution',
-        uploadedBy: req.user._id,
-        gps: gps ? { latitude: gps.latitude, longitude: gps.longitude } : null,
-      });
+    // Handle resolution proof uploads (supports multiple files)
+    const uploadedFiles = req.files || (req.file ? [req.file] : []);
+    if (uploadedFiles.length > 0) {
+      // Use first image as the main resolution photograph
+      complaint.resolution.photograph = `/uploads/complaints/${uploadedFiles[0].filename}`;
+      // Add all files as attachments
+      for (const file of uploadedFiles) {
+        complaint.attachments.push({
+          url: `/uploads/complaints/${file.filename}`,
+          type: 'resolution',
+          uploadedBy: req.user._id,
+        });
+        if (gps?.latitude && gps?.longitude) {
+          complaint.attachments[complaint.attachments.length - 1].gps = {
+            latitude: parseFloat(gps.latitude),
+            longitude: parseFloat(gps.longitude),
+          };
+        }
+      }
     }
 
     complaint.statusHistory.push({
@@ -578,6 +594,130 @@ exports.resolveComplaint = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to resolve complaint',
+    });
+  }
+};
+
+// POST /api/complaints/public - Create complaint from public (no auth)
+// Supports both JSON and multipart/form-data (with photo uploads)
+exports.createPublicComplaint = async (req, res) => {
+  try {
+    // Handle both JSON and multipart body
+    let {
+      complainantName, complainantMobile, complainantEmail,
+      department, category, description, priority, source,
+      event, asset, userLocation, photoLocations,
+    } = req.body;
+
+    if (!complainantName || !complainantMobile) {
+      return res.status(400).json({ success: false, message: 'Name and mobile are required' });
+    }
+    if (!description) {
+      return res.status(400).json({ success: false, message: 'Description is required' });
+    }
+
+    // Parse userLocation if it's a JSON string
+    if (typeof userLocation === 'string') {
+      try { userLocation = JSON.parse(userLocation); } catch (e) { userLocation = null; }
+    }
+
+    // Parse photoLocations if present
+    let photoLocMap = {};
+    if (photoLocations) {
+      const locations = Array.isArray(photoLocations) ? photoLocations : [photoLocations];
+      locations.forEach(loc => {
+        try {
+          const parsed = typeof loc === 'string' ? JSON.parse(loc) : loc;
+          photoLocMap[parsed.index] = { latitude: parsed.latitude, longitude: parsed.longitude };
+        } catch (e) { /* skip invalid */ }
+      });
+    }
+
+    // Determine event — from QR scan or find active event
+    let eventId = event;
+    if (!eventId) {
+      const Event = require('../models/Event');
+      const activeEvent = await Event.findOne({ status: 'ACTIVE' }).sort({ startDate: -1 });
+      if (activeEvent) eventId = activeEvent._id;
+    }
+    if (!eventId) {
+      return res.status(400).json({ success: false, message: 'No active event found' });
+    }
+
+    const complaintNumber = await generateComplaintNumber(eventId);
+
+    // Build complaint
+    const complaintData = {
+      complaintNumber,
+      event: eventId,
+      department,
+      category: category || description.substring(0, 30),
+      description,
+      priority: priority || 'MEDIUM',
+      source: source || 'WEB',
+      complainant: {
+        name: complainantName,
+        mobile: complainantMobile,
+        email: complainantEmail || '',
+      },
+      status: COMPLAINT_STATUS.NEW,
+    };
+
+    if (asset) complaintData.asset = asset;
+
+    // Set location from QR/asset or user GPS
+    if (userLocation?.latitude && userLocation?.longitude) {
+      complaintData.location = {
+        type: 'Point',
+        coordinates: [parseFloat(userLocation.longitude), parseFloat(userLocation.latitude)],
+      };
+    }
+
+    const complaint = new Complaint(complaintData);
+
+    // Handle file uploads (photos)
+    if (req.files && req.files.length > 0) {
+      for (let i = 0; i < req.files.length; i++) {
+        const file = req.files[i];
+        complaint.attachments.push({
+          url: `/uploads/complaints/${file.filename}`,
+          type: 'evidence',
+          uploadedBy: null, // public user
+        });
+        // Add GPS from photo location map
+        if (photoLocMap[i]) {
+          complaint.attachments[complaint.attachments.length - 1].gps = photoLocMap[i];
+        }
+      }
+    }
+
+    await complaint.save();
+
+    // Emit socket event for real-time admin update
+    if (global.io) {
+      global.io.to(`event_${eventId}`).emit('notification', {
+        type: 'NEW_COMPLAINT',
+        complaintNumber: complaint.complaintNumber,
+      });
+      global.io.emit('notification', {
+        type: 'NEW_COMPLAINT',
+        complaintNumber: complaint.complaintNumber,
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Complaint registered successfully',
+      data: {
+        complaintNumber: complaint.complaintNumber,
+        _id: complaint._id,
+      },
+    });
+  } catch (error) {
+    logger.error('Public complaint creation error:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to register complaint',
     });
   }
 };

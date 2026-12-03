@@ -23,20 +23,34 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  // Skip non-GET and API requests
-  if (request.method !== 'GET' || request.url.includes('/api/')) return;
+
+  // Only handle GET requests
+  if (request.method !== 'GET') return;
+
+  // Skip API calls and socket — let them go through directly
+  if (request.url.includes('/api/') || request.url.includes('/socket.io/')) return;
 
   event.respondWith(
     caches.match(request).then((cached) => {
+      // Return cache hit immediately, but also update cache in background
       const fetchPromise = fetch(request).then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return response;
-      }).catch(() => cached);
+      }).catch(() => null);
 
-      return cached || fetchPromise;
+      // Return cached version if available, otherwise wait for network
+      if (cached) return cached;
+      return fetchPromise.then((response) => {
+        if (response) return response;
+        // For navigation requests, return the cached index.html as fallback
+        if (request.mode === 'navigate') {
+          return caches.match('/index.html');
+        }
+        return response;
+      });
     })
   );
 });
