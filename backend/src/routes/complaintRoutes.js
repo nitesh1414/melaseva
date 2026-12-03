@@ -59,9 +59,10 @@ const uploadResolutionFiles = multer({
     },
   }),
   fileFilter: (req, file, cb) => {
-    const allowed = /jpeg|jpg|png|gif|pdf/;
-    const extOk = allowed.test(path.extname(file.originalname).toLowerCase());
-    const mimeOk = allowed.test(file.mimetype);
+    const allowedExts = /\.(jpeg|jpg|png|gif|pdf|doc|docx|xls|xlsx|ppt|pptx|txt)$/i;
+    const allowedMimes = /^(image\/(jpeg|jpg|png|gif)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document|vnd\.ms-excel|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.presentationml\.presentation))/;
+    const extOk = allowedExts.test(path.extname(file.originalname).toLowerCase());
+    const mimeOk = allowedMimes.test(file.mimetype) || extOk; // trust extension as fallback
     cb(null, extOk || mimeOk);
   },
   limits: { fileSize: config.MAX_FILE_SIZE },

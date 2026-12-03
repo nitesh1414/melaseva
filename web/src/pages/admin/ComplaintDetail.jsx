@@ -7,7 +7,8 @@ import toast from 'react-hot-toast';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import {
   FiArrowLeft, FiClock, FiUser, FiMapPin, FiPhone, FiCheck,
-  FiAlertTriangle, FiUserPlus, FiUpload, FiX, FiCamera, FiImage, FiQrCode
+  FiAlertTriangle, FiUserPlus, FiUpload, FiX, FiCamera, FiImage, FiBox,
+  FiFile, FiFileText
 } from 'react-icons/fi';
 
 export default function ComplaintDetail() {
@@ -152,18 +153,27 @@ export default function ComplaintDetail() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Upload Proof (optional)</label>
-                <p className="text-xs text-gray-400 mb-2">Before/after photos, receipts, or documents (Image/PDF)</p>
+                <p className="text-xs text-gray-400 mb-2">Images, PDF, or Word documents — before/after photos, reports, receipts</p>
                 <button type="button" onClick={() => resolveFileRef.current?.click()}
                   className="w-full flex items-center justify-center gap-2 py-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50">
                   <FiUpload size={20} />
                   <span className="text-sm">Attach Files</span>
                 </button>
-                <input ref={resolveFileRef} type="file" accept="image/*,.pdf" multiple className="hidden" onChange={handleResolveFiles} />
+                <input ref={resolveFileRef} type="file"
+                  accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
+                  multiple className="hidden" onChange={handleResolveFiles} />
                 {resolveFiles.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {resolveFiles.map((f, i) => (
                       <div key={i} className="flex items-center bg-gray-100 rounded px-2 py-1 text-xs">
-                        {f.type.startsWith('image/') ? <FiImage className="mr-1 text-blue-500" size={12} /> : <FiUpload className="mr-1 text-red-500" size={12} />}
+                        {f.type.startsWith('image/')
+                          ? <FiImage className="mr-1 text-blue-500" size={12} />
+                          : f.name.match(/\.pdf$/i)
+                            ? <FiFileText className="mr-1 text-red-500" size={12} />
+                            : f.name.match(/\.(doc|docx)$/i)
+                              ? <FiFileText className="mr-1 text-blue-700" size={12} />
+                              : <FiFile className="mr-1 text-gray-500" size={12} />
+                        }
                         <span className="truncate max-w-[120px]">{f.name}</span>
                         <button onClick={() => setResolveFiles(prev => prev.filter((_, j) => j !== i))} className="ml-1 text-gray-400 hover:text-red-500">
                           <FiX size={12} />
@@ -241,7 +251,7 @@ export default function ComplaintDetail() {
           {/* QR Scan & Location Details */}
           {(qrCode || userLoc) && (
             <div className="card">
-              <h3 className="text-lg font-semibold mb-4 flex items-center"><FiQrCode className="mr-2" /> QR Scan & Location Details</h3>
+              <h3 className="text-lg font-semibold mb-4 flex items-center"><FiBox className="mr-2" /> QR Scan & Location Details</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {qrCode && (
                   <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
@@ -314,12 +324,23 @@ export default function ComplaintDetail() {
               <h3 className="text-lg font-semibold mb-4">Attachments & Evidence</h3>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 {c.attachments.map((a, i) => (
-                  <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="relative group">
+                  <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="relative group block">
                     {a.url.match(/\.(jpg|jpeg|png|gif)$/i) ? (
                       <img src={a.url} alt="Attachment" className="w-full h-32 object-cover rounded-lg border hover:shadow-md transition-shadow" />
+                    ) : a.url.match(/\.pdf$/i) ? (
+                      <div className="w-full h-32 bg-red-50 rounded-lg border flex flex-col items-center justify-center hover:shadow-md transition-shadow">
+                        <FiFileText size={32} className="text-red-500 mb-1" />
+                        <span className="text-xs text-red-600 font-medium">PDF</span>
+                      </div>
+                    ) : a.url.match(/\.(doc|docx)$/i) ? (
+                      <div className="w-full h-32 bg-blue-50 rounded-lg border flex flex-col items-center justify-center hover:shadow-md transition-shadow">
+                        <FiFileText size={32} className="text-blue-700 mb-1" />
+                        <span className="text-xs text-blue-700 font-medium">DOC</span>
+                      </div>
                     ) : (
-                      <div className="w-full h-32 bg-gray-100 rounded-lg border flex items-center justify-center">
-                        <FiUpload size={24} className="text-gray-400" />
+                      <div className="w-full h-32 bg-gray-50 rounded-lg border flex flex-col items-center justify-center hover:shadow-md transition-shadow">
+                        <FiFile size={32} className="text-gray-400 mb-1" />
+                        <span className="text-xs text-gray-500">File</span>
                       </div>
                     )}
                     {a.type && (
