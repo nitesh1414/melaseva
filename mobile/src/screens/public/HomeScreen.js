@@ -54,7 +54,14 @@ export default function HomeScreen({ navigation }) {
       {/* Staff login link */}
       <TouchableOpacity
         style={styles.staffLink}
-        onPress={() => navigation.getParent()?.navigate('Login')}
+        onPress={() => {
+          // Navigate up to RootStack level to access Login screen
+          let nav = navigation;
+          while (nav.getParent()) {
+            nav = nav.getParent();
+          }
+          nav.navigate('Login');
+        }}
       >
         <Ionicons name="lock-closed-outline" size={16} color="#94a3b8" />
         <Text style={styles.staffLinkText}>Staff Login</Text>
