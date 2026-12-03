@@ -839,15 +839,29 @@ exports.createPublicComplaint = async (req, res) => {
 // GET /api/complaints/dashboard/:eventId
 exports.getDashboardStats = async (req, res) => {
   try {
-    const { eventId } = req.params;
+    let { eventId } = req.params;
     const { startDate, endDate, department } = req.query;
+
+    // Fallback to user's event if not in params
+    if (!eventId && req.user && req.user.event) {
+      eventId = req.user.event._id || req.user.event;
+    }
+
+    if (!eventId) {
+      return res.status(400).json({ success: false, message: 'Event ID is required' });
+    }
 
     const baseQuery = { event: eventId, isDeleted: false };
     
     if (startDate || endDate) {
       baseQuery.createdAt = {};
       if (startDate) baseQuery.createdAt.$gte = new Date(startDate);
-      if (endDate) baseQuery.createdAt.$lte = new Date(endDate);
+      if (endDate) {
+        // Set end date to end of day (23:59:59.999)
+        const endDateObj = new Date(endDate);
+        endDateObj.setHours(23, 59, 59, 999);
+        baseQuery.createdAt.$lte = endDateObj;
+      }
     }
     if (department) baseQuery.department = department;
 
