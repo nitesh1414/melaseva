@@ -15,6 +15,14 @@ exports.createAsset = async (req, res) => {
       address, description, installationDate, status, metadata,
     } = req.body;
 
+    // Validate required fields
+    if (!assetType || !assetNumber || !event) {
+      return res.status(400).json({
+        success: false,
+        message: 'Asset type, asset number, and event are required',
+      });
+    }
+
     // Check duplicate asset number
     const existing = await Asset.findOne({ assetNumber, event, isDeleted: false });
     if (existing) {
@@ -26,6 +34,12 @@ exports.createAsset = async (req, res) => {
 
     // Generate unique asset ID
     const eventObj = await require('../models/Event').findById(event);
+    if (!eventObj) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event ID',
+      });
+    }
     const assetId = `${eventObj.code}-${assetType.substring(0, 3).toUpperCase()}-${String(Date.now()).slice(-6)}`;
 
     const asset = new Asset({
