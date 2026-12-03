@@ -906,7 +906,8 @@ exports.trackComplaint = async (req, res) => {
     const complaint = await Complaint.findOne(query)
       .select('-metadata')
       .populate('department', 'name')
-      .populate('statusHistory.changedBy', 'name role');
+      .populate('statusHistory.changedBy', 'name role')
+      .populate('assignedTo', 'name mobile');
 
     if (!complaint) {
       return res.status(404).json({
@@ -921,11 +922,25 @@ exports.trackComplaint = async (req, res) => {
         complaintNumber: complaint.complaintNumber,
         status: complaint.status,
         category: complaint.category,
+        subCategory: complaint.subCategory,
+        description: complaint.description,
+        priority: complaint.priority,
         department: complaint.department,
+        complainant: complaint.complainant,
+        location: complaint.location,
+        assignedTo: complaint.assignedTo,
         createdAt: complaint.createdAt,
+        updatedAt: complaint.updatedAt,
         statusHistory: complaint.statusHistory,
+        attachments: complaint.attachments || [],
         resolution: complaint.status === COMPLAINT_STATUS.RESOLVED || complaint.status === COMPLAINT_STATUS.CLOSED
-          ? { remarks: complaint.resolution?.remarks, resolvedAt: complaint.resolution?.resolvedAt }
+          ? {
+              remarks: complaint.resolution?.remarks,
+              actionTaken: complaint.resolution?.actionTaken,
+              resolvedAt: complaint.resolution?.resolvedAt,
+              resolvedBy: complaint.resolution?.resolvedBy,
+              photograph: complaint.resolution?.photograph,
+            }
           : null,
       },
     });
