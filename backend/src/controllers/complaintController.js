@@ -257,7 +257,7 @@ exports.getComplaints = async (req, res) => {
 // GET /api/complaints/:id
 exports.getComplaint = async (req, res) => {
   try {
-    const complaint = await Complaint.findById(req.params.id)
+    let complaint = await Complaint.findById(req.params.id)
       .populate('event', 'name code')
       .populate('department', 'name code')
       .populate('assignedTo', 'name mobile email')
@@ -270,6 +270,15 @@ exports.getComplaint = async (req, res) => {
       .populate('statusHistory.changedBy', 'name role')
       .populate('resolution.resolvedBy', 'name')
       .populate('closure.approvedBy', 'name');
+
+    // Populate the QR code details from the bound asset
+    if (complaint?.asset?.qrCode?.id) {
+      await complaint.populate('asset.qrCode.id');
+    }
+    // Populate asset department for display
+    if (complaint?.asset?.department) {
+      await complaint.populate('asset.department', 'name code');
+    }
 
     if (!complaint) {
       return res.status(404).json({

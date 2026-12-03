@@ -126,8 +126,10 @@ export default function ComplaintDetail() {
   const canAssign = ['SUPER_ADMIN', 'EVENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'MIS_EXECUTIVE'].includes(user?.role);
   const canResolve = ['SUPER_ADMIN', 'EVENT_ADMIN', 'DEPARTMENT_ADMIN', 'DEPARTMENT_OFFICER', 'FIELD_STAFF'].includes(user?.role);
 
-  // QR scan info
-  const qrCode = c.qrCode || c.asset?.qrCode;
+  // QR scan info — asset.qrCode.id is the fully populated QRCode doc
+  const boundQrCode = c.asset?.qrCode?.id; // full populated QRCode document
+  const qrCodeInfo = c.qrCode || c.asset?.qrCode; // fallback with just code/url
+  const boundAsset = c.asset;
   const userLoc = c.location;
 
   return (
@@ -249,36 +251,91 @@ export default function ComplaintDetail() {
           </div>
 
           {/* QR Scan & Location Details */}
-          {(qrCode || userLoc) && (
+          {(boundQrCode || qrCodeInfo || boundAsset || userLoc) && (
             <div className="card">
-              <h3 className="text-lg font-semibold mb-4 flex items-center"><FiBox className="mr-2" /> QR Scan & Location Details</h3>
+              <h3 className="text-lg font-semibold mb-4 flex items-center"><FiBox className="mr-2" /> QR Code & Asset Details</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {qrCode && (
+
+                {/* QR Code Details */}
+                {(boundQrCode || qrCodeInfo) && (
                   <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-                    <p className="text-xs text-blue-500 font-medium mb-2">QR CODE LOCATION</p>
+                    <p className="text-xs text-blue-500 font-semibold mb-2 uppercase tracking-wide">QR Code Details</p>
                     <div className="text-sm space-y-1">
-                      {qrCode.code && <p><span className="text-gray-500">Code:</span> <span className="font-mono font-medium">{qrCode.code}</span></p>}
-                      {qrCode.poleNumber && <p><span className="text-gray-500">Pole #:</span> <span className="font-medium">{qrCode.poleNumber}</span></p>}
-                      {qrCode.label?.roadName && <p><span className="text-gray-500">Road:</span> {qrCode.label.roadName}</p>}
-                      {qrCode.label?.sectorName && <p><span className="text-gray-500">Sector:</span> {qrCode.label.sectorName}</p>}
-                      {qrCode.label?.zoneName && <p><span className="text-gray-500">Zone:</span> {qrCode.label.zoneName}</p>}
-                      {qrCode.location?.coordinates && (
-                        <p className="text-xs font-mono text-blue-600 mt-1">
-                          📍 {qrCode.location.coordinates[1]?.toFixed(6)}, {qrCode.location.coordinates[0]?.toFixed(6)}
+                      {(boundQrCode?.code || qrCodeInfo?.code) && (
+                        <p><span className="text-gray-500">QR Code:</span> <span className="font-mono font-medium">{boundQrCode?.code || qrCodeInfo?.code}</span></p>
+                      )}
+                      {boundQrCode?.poleNumber && <p><span className="text-gray-500">Pole #:</span> <span className="font-medium">{boundQrCode.poleNumber}</span></p>}
+                      {boundQrCode?.label?.roadName && <p><span className="text-gray-500">Road:</span> {boundQrCode.label.roadName}</p>}
+                      {boundQrCode?.label?.sectorName && <p><span className="text-gray-500">Sector:</span> {boundQrCode.label.sectorName}</p>}
+                      {boundQrCode?.label?.zoneName && <p><span className="text-gray-500">Zone:</span> {boundQrCode.label.zoneName}</p>}
+                      {boundQrCode?.label?.eventName && <p><span className="text-gray-500">Event:</span> {boundQrCode.label.eventName}</p>}
+                      {boundQrCode?.label?.address && <p><span className="text-gray-500">Address:</span> {boundQrCode.label.address}</p>}
+                      {boundQrCode?.bindingStatus && (
+                        <p>
+                          <span className="text-gray-500">Binding:</span>{' '}
+                          <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+                            boundQrCode.bindingStatus === 'BOUND' ? 'bg-green-100 text-green-700' :
+                            boundQrCode.bindingStatus === 'VERIFIED' ? 'bg-blue-100 text-blue-700' :
+                            'bg-gray-100 text-gray-600'
+                          }`}>{boundQrCode.bindingStatus}</span>
+                        </p>
+                      )}
+                      {boundQrCode?.installationStatus && (
+                        <p><span className="text-gray-500">Installation:</span> <span className="font-medium">{boundQrCode.installationStatus}</span></p>
+                      )}
+                      {boundQrCode?.scanCount !== undefined && (
+                        <p><span className="text-gray-500">Scan Count:</span> <span className="font-medium">{boundQrCode.scanCount}</span></p>
+                      )}
+                      {boundQrCode?.location?.coordinates && (
+                        <p className="text-xs font-mono text-blue-600 mt-2 bg-blue-100 rounded px-2 py-1">
+                          📍 {boundQrCode.location.coordinates[1]?.toFixed(6)}, {boundQrCode.location.coordinates[0]?.toFixed(6)}
                         </p>
                       )}
                     </div>
                   </div>
                 )}
+
+                {/* Bound Asset Details */}
+                {boundAsset && (
+                  <div className="bg-purple-50 rounded-lg p-3 border border-purple-200">
+                    <p className="text-xs text-purple-500 font-semibold mb-2 uppercase tracking-wide">Bound Asset</p>
+                    <div className="text-sm space-y-1">
+                      {boundAsset.assetId && <p><span className="text-gray-500">Asset ID:</span> <span className="font-mono font-medium">{boundAsset.assetId}</span></p>}
+                      {boundAsset.assetNumber && <p><span className="text-gray-500">Asset #:</span> <span className="font-medium">{boundAsset.assetNumber}</span></p>}
+                      {boundAsset.assetType && <p><span className="text-gray-500">Type:</span> <span className="font-medium">{boundAsset.assetType}</span></p>}
+                      {boundAsset.poleNumber && <p><span className="text-gray-500">Pole #:</span> {boundAsset.poleNumber}</p>}
+                      {boundAsset.manufacturer && <p><span className="text-gray-500">Manufacturer:</span> {boundAsset.manufacturer}</p>}
+                      {boundAsset.installationDate && <p><span className="text-gray-500">Installed:</span> {new Date(boundAsset.installationDate).toLocaleDateString()}</p>}
+                      {boundAsset.status && (
+                        <p>
+                          <span className="text-gray-500">Status:</span>{' '}
+                          <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+                            boundAsset.status === 'ACTIVE' ? 'bg-green-100 text-green-700' :
+                            boundAsset.status === 'MAINTENANCE' ? 'bg-yellow-100 text-yellow-700' :
+                            'bg-gray-100 text-gray-600'
+                          }`}>{boundAsset.status}</span>
+                        </p>
+                      )}
+                      {boundAsset.department?.name && <p><span className="text-gray-500">Dept:</span> {boundAsset.department.name}</p>}
+                      {boundAsset.location?.coordinates && (
+                        <p className="text-xs font-mono text-purple-600 mt-2 bg-purple-100 rounded px-2 py-1">
+                          📍 {boundAsset.location.coordinates[1]?.toFixed(6)}, {boundAsset.location.coordinates[0]?.toFixed(6)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* User / Complainant Location */}
                 {userLoc?.coordinates && (
                   <div className="bg-green-50 rounded-lg p-3 border border-green-200">
-                    <p className="text-xs text-green-500 font-medium mb-2">USER / COMPLAINANT LOCATION</p>
+                    <p className="text-xs text-green-500 font-semibold mb-2 uppercase tracking-wide">Complainant Location</p>
                     <div className="text-sm space-y-1">
-                      <p className="text-xs font-mono text-green-600">
+                      <p className="text-xs font-mono text-green-600 bg-green-100 rounded px-2 py-1">
                         📍 {userLoc.coordinates[1]?.toFixed(6)}, {userLoc.coordinates[0]?.toFixed(6)}
                       </p>
-                      {c.source === 'WEB' && <p className="text-xs text-gray-400">Captured from browser GPS</p>}
-                      {c.source === 'MOBILE' && <p className="text-xs text-gray-400">Captured from mobile device</p>}
+                      {c.source === 'WEB' && <p className="text-xs text-gray-400 mt-1">Captured from browser GPS</p>}
+                      {c.source === 'MOBILE' && <p className="text-xs text-gray-400 mt-1">Captured from mobile device</p>}
                     </div>
                   </div>
                 )}
