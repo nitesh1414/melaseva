@@ -83,22 +83,80 @@ export default function PublicComplaint() {
 
   // Camera functions
   const openCamera = async () => {
+    // Check if camera API is available
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast.error('Camera API is not supported in this browser. Please use a modern browser.');
+      return;
+    }
+
+    // Check if we're on HTTPS (required for camera access in most browsers)
+    if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      toast.error('Camera access requires HTTPS. Please use a secure connection.');
+      return;
+    }
+
     try {
+      // First, check permission status
+      if (navigator.permissions && navigator.permissions.query) {
+        const permissionStatus = await navigator.permissions.query({ name: 'camera' });
+        
+        if (permissionStatus.state === 'denied') {
+          toast.error('Camera permission was denied. Please enable camera access in your browser settings for this site.', { duration: 6000 });
+          return;
+        }
+        
+        if (permissionStatus.state === 'prompt') {
+          // Permission hasn't been asked yet - show a message
+          toast('Camera permission will be requested. Please allow access when prompted.', { duration: 3000 });
+        }
+      }
+
+      // Request camera access
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
+      
       setCameraStream(stream);
       setCameraOpen(true);
-      // Small delay to attach stream
+      
+      // Attach stream to video element
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           videoRef.current.play();
         }
       }, 100);
+      
     } catch (err) {
-      toast.error('Camera access denied. Please allow camera permissions.');
+      console.error('Camera error:', err);
+      
+      // Handle different error types
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        toast.error('Camera access was denied. Please allow camera permission in your browser settings.', { duration: 6000 });
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        toast.error('No camera found on this device. Please use the upload option instead.');
+      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        toast.error('Camera is already in use by another application. Please close other apps and try again.');
+      } else if (err.name === 'OverconstrainedError') {
+        toast.error('Camera constraints cannot be satisfied. Trying with default settings...');
+        // Retry with simpler constraints
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setCameraStream(stream);
+          setCameraOpen(true);
+          setTimeout(() => {
+            if (videoRef.current) {
+              videoRef.current.srcObject = stream;
+              videoRef.current.play();
+            }
+          }, 100);
+        } catch (retryErr) {
+          toast.error('Unable to access camera. Please use the upload option instead.');
+        }
+      } else {
+        toast.error(`Camera error: ${err.message || 'Unable to access camera'}`);
+      }
     }
   };
 
