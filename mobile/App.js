@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { StyleSheet, View, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, ActivityIndicator, Alert } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -9,12 +9,20 @@ import * as SplashScreen from 'expo-splash-screen';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 
+// Auth
+import WelcomeScreen from './src/screens/auth/WelcomeScreen';
 import LoginScreen from './src/screens/auth/LoginScreen';
+
+// Officer screens
 import OfficerDashboard from './src/screens/officer/OfficerDashboard';
 import ComplaintDetailScreen from './src/screens/officer/ComplaintDetailScreen';
 import ResolveComplaintScreen from './src/screens/officer/ResolveComplaintScreen';
+
+// Surveyor screens
 import SurveyorDashboard from './src/screens/surveyor/SurveyorDashboard';
 import AddAssetScreen from './src/screens/surveyor/AddAssetScreen';
+
+// Public screens
 import PublicHomeScreen from './src/screens/public/HomeScreen';
 import ScanQRScreen from './src/screens/public/ScanQRScreen';
 import SmartMapScreen from './src/screens/public/SmartMapScreen';
@@ -24,9 +32,14 @@ import TrackComplaintScreen from './src/screens/public/TrackComplaintScreen';
 
 SplashScreen.preventAutoHideAsync();
 
-const Stack = createNativeStackNavigator();
-const Tab = createBottomTabNavigator();
+const RootStack = createNativeStackNavigator();
+const AuthStack = createNativeStackNavigator();
+const PublicTab = createBottomTabNavigator();
+const PublicStack = createNativeStackNavigator();
+const OfficerStack = createNativeStackNavigator();
+const SurveyorStack = createNativeStackNavigator();
 
+// ─── Theme ──────────────────────────────────────────────
 const navTheme = {
   ...DefaultTheme,
   colors: {
@@ -46,10 +59,10 @@ const headerOptions = {
   headerTitleStyle: { fontWeight: 'bold' },
 };
 
-// Public navigation (bottom tabs)
-function PublicNavigator() {
+// ─── Public Tab Navigator ───────────────────────────────
+function PublicTabNavigator() {
   return (
-    <Tab.Navigator
+    <PublicTab.Navigator
       screenOptions={({ route }) => ({
         ...headerOptions,
         tabBarIcon: ({ focused, color, size }) => {
@@ -63,47 +76,79 @@ function PublicNavigator() {
         },
         tabBarActiveTintColor: '#1d4ed8',
         tabBarInactiveTintColor: '#94a3b8',
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       })}
     >
-      <Tab.Screen name="Home" component={PublicHomeScreen} options={{ title: 'Mela Seva' }} />
-      <Tab.Screen name="Scan QR" component={ScanQRScreen} options={{ title: 'Scan QR' }} />
-      <Tab.Screen name="Map" component={SmartMapScreen} options={{ title: 'Smart Map' }} />
-      <Tab.Screen name="Register" component={RegisterComplaintScreen} options={{ title: 'Complaint' }} />
-      <Tab.Screen name="Track" component={TrackComplaintScreen} options={{ title: 'Track' }} />
-    </Tab.Navigator>
+      <PublicTab.Screen name="Home" component={PublicHomeScreen} options={{ title: 'Home' }} />
+      <PublicTab.Screen name="Scan QR" component={ScanQRScreen} options={{ title: 'Scan QR' }} />
+      <PublicTab.Screen name="Map" component={SmartMapScreen} options={{ title: 'Map' }} />
+      <PublicTab.Screen name="Register" component={RegisterComplaintScreen} options={{ title: 'Register' }} />
+      <PublicTab.Screen name="Track" component={TrackComplaintScreen} options={{ title: 'Track' }} />
+    </PublicTab.Navigator>
   );
 }
 
-// Officer navigator
-function OfficerNavigator() {
+// ─── Officer Navigator ──────────────────────────────────
+function OfficerNavigator({ onLogout }) {
   return (
-    <Stack.Navigator screenOptions={headerOptions}>
-      <Stack.Screen name="OfficerDashboard" component={OfficerDashboard} options={{ title: 'Officer Dashboard' }} />
-      <Stack.Screen name="ComplaintDetail" component={ComplaintDetailScreen} options={{ title: 'Complaint Details' }} />
-      <Stack.Screen name="ResolveComplaint" component={ResolveComplaintScreen} options={{ title: 'Resolve Complaint' }} />
-      <Stack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: 'Smart Map' }} />
-    </Stack.Navigator>
+    <OfficerStack.Navigator screenOptions={headerOptions}>
+      <OfficerStack.Screen name="OfficerDashboard" component={OfficerDashboard}
+        options={{
+          title: 'Dashboard',
+          headerRight: () => (
+            <Ionicons name="log-out-outline" size={22} color="#fff" style={{ marginRight: 8 }}
+              onPress={() => {
+                Alert.alert('Logout', 'Are you sure you want to logout?', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Logout', style: 'destructive', onPress: onLogout },
+                ]);
+              }}
+            />
+          ),
+        }}
+      />
+      <OfficerStack.Screen name="ComplaintDetail" component={ComplaintDetailScreen} options={{ title: 'Complaint Details' }} />
+      <OfficerStack.Screen name="ResolveComplaint" component={ResolveComplaintScreen} options={{ title: 'Resolve Complaint' }} />
+      <OfficerStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: 'Smart Map' }} />
+      <OfficerStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: 'Asset Details' }} />
+    </OfficerStack.Navigator>
   );
 }
 
-// Surveyor navigator
-function SurveyorNavigator() {
+// ─── Surveyor Navigator ─────────────────────────────────
+function SurveyorNavigator({ onLogout }) {
   return (
-    <Stack.Navigator screenOptions={headerOptions}>
-      <Stack.Screen name="SurveyorDashboard" component={SurveyorDashboard} options={{ title: 'Surveyor Dashboard' }} />
-      <Stack.Screen name="AddAsset" component={AddAssetScreen} options={{ title: 'Add New Asset' }} />
-      <Stack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: 'Scan QR Code' }} />
-      <Stack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: 'Asset Details' }} />
-      <Stack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: 'Smart Map' }} />
-    </Stack.Navigator>
+    <SurveyorStack.Navigator screenOptions={headerOptions}>
+      <SurveyorStack.Screen name="SurveyorDashboard" component={SurveyorDashboard}
+        options={{
+          title: 'Surveyor Dashboard',
+          headerRight: () => (
+            <Ionicons name="log-out-outline" size={22} color="#fff" style={{ marginRight: 8 }}
+              onPress={() => {
+                Alert.alert('Logout', 'Are you sure you want to logout?', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Logout', style: 'destructive', onPress: onLogout },
+                ]);
+              }}
+            />
+          ),
+        }}
+      />
+      <SurveyorStack.Screen name="AddAsset" component={AddAssetScreen} options={{ title: 'Add New Asset' }} />
+      <SurveyorStack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: 'Scan QR Code' }} />
+      <SurveyorStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: 'Asset Details' }} />
+      <SurveyorStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: 'Smart Map' }} />
+    </SurveyorStack.Navigator>
   );
 }
 
+// ─── Main App ───────────────────────────────────────────
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [userToken, setUserToken] = useState(null);
   const [userData, setUserData] = useState(null);
 
+  // Load stored session on app start
   const loadStoredData = useCallback(async () => {
     try {
       const token = await SecureStore.getItemAsync('userToken');
@@ -124,11 +169,10 @@ export default function App() {
   }, [loadStoredData]);
 
   useEffect(() => {
-    if (!isLoading) {
-      SplashScreen.hideAsync();
-    }
+    if (!isLoading) SplashScreen.hideAsync();
   }, [isLoading]);
 
+  // Login handler
   const handleLogin = async (token, user) => {
     setUserToken(token);
     setUserData(user);
@@ -136,6 +180,7 @@ export default function App() {
     await SecureStore.setItemAsync('userData', JSON.stringify(user));
   };
 
+  // Logout handler — clear everything and go back to welcome
   const handleLogout = async () => {
     setUserToken(null);
     setUserData(null);
@@ -143,6 +188,7 @@ export default function App() {
     await SecureStore.deleteItemAsync('userData');
   };
 
+  // Loading splash
   if (isLoading) {
     return (
       <View style={styles.loading}>
@@ -151,37 +197,57 @@ export default function App() {
     );
   }
 
-  const getInitialScreen = () => {
-    if (!userToken) return 'Auth';
-    const role = userData?.role;
-    if (role === 'FIELD_OFFICER' || role === 'VERIFICATION_OFFICER') return 'Officer';
-    if (role === 'SURVEYOR') return 'Surveyor';
-    return 'Public';
-  };
+  // Determine which navigator to show based on auth state
+  const isAuthenticated = !!userToken;
+  const userRole = userData?.role;
 
   return (
     <SafeAreaProvider>
       <NavigationContainer theme={navTheme}>
         <StatusBar style="light" />
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {!userToken ? (
-            <Stack.Screen name="Auth">
-              {(props) => <LoginScreen {...props} onLogin={handleLogin} />}
-            </Stack.Screen>
-          ) : userData?.role === 'FIELD_OFFICER' || userData?.role === 'VERIFICATION_OFFICER' ? (
-            <Stack.Screen name="Officer" component={OfficerNavigator} />
-          ) : userData?.role === 'SURVEYOR' ? (
-            <Stack.Screen name="Surveyor" component={SurveyorNavigator} />
-          ) : (
-            <Stack.Screen name="Public" component={PublicNavigator} />
+        <RootStack.Navigator screenOptions={{ headerShown: false }}>
+
+          {/* ─── Not authenticated ─── */}
+          {!isAuthenticated && (
+            <>
+              <RootStack.Screen name="Welcome" component={WelcomeScreen} />
+              <RootStack.Screen name="Login">
+                {(props) => <LoginScreen {...props} onLogin={handleLogin} />}
+              </RootStack.Screen>
+              {/* Public screens also accessible without login */}
+              <RootStack.Screen name="Public" component={PublicTabNavigator} />
+              <RootStack.Screen name="AssetInfo" component={AssetInfoScreen}
+                options={{ headerShown: true, title: 'Asset Details', ...headerOptions }} />
+            </>
           )}
-          {/* Shared screens */}
-          <Stack.Screen
-            name="AssetInfo"
-            component={AssetInfoScreen}
-            options={{ headerShown: true, title: 'Asset Details', ...headerOptions }}
-          />
-        </Stack.Navigator>
+
+          {/* ─── Officer (FIELD_OFFICER / VERIFICATION_OFFICER / DEPARTMENT_OFFICER) ─── */}
+          {isAuthenticated && ['FIELD_OFFICER', 'VERIFICATION_OFFICER', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN', 'CONTROL_ROOM_OPERATOR'].includes(userRole) && (
+            <RootStack.Screen name="Officer">
+              {() => <OfficerNavigator onLogout={handleLogout} />}
+            </RootStack.Screen>
+          )}
+
+          {/* ─── Surveyor ─── */}
+          {isAuthenticated && userRole === 'SURVEYOR' && (
+            <RootStack.Screen name="Surveyor">
+              {() => <SurveyorNavigator onLogout={handleLogout} />}
+            </RootStack.Screen>
+          )}
+
+          {/* ─── Admin/Super Admin (view as officer for now) ─── */}
+          {isAuthenticated && ['SUPER_ADMIN', 'EVENT_ADMIN', 'MIS_EXECUTIVE'].includes(userRole) && (
+            <RootStack.Screen name="Officer">
+              {() => <OfficerNavigator onLogout={handleLogout} />}
+            </RootStack.Screen>
+          )}
+
+          {/* ─── Unknown role fallback → show public ─── */}
+          {isAuthenticated && !['FIELD_OFFICER', 'VERIFICATION_OFFICER', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'SURVEYOR', 'SUPER_ADMIN', 'EVENT_ADMIN', 'MIS_EXECUTIVE'].includes(userRole) && (
+            <RootStack.Screen name="Public" component={PublicTabNavigator} />
+          )}
+
+        </RootStack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
   );

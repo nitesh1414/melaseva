@@ -50,6 +50,15 @@ export default function HomeScreen({ navigation }) {
           No login required! Simply scan a QR code on any asset or use the features above.
         </Text>
       </View>
+
+      {/* Staff login link */}
+      <TouchableOpacity
+        style={styles.staffLink}
+        onPress={() => navigation.getParent()?.navigate('Login')}
+      >
+        <Ionicons name="lock-closed-outline" size={16} color="#94a3b8" />
+        <Text style={styles.staffLinkText}>Staff Login</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -83,4 +92,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f9ff', borderRadius: 12, padding: 12,
   },
   helpText: { flex: 1, fontSize: 13, color: '#475569' },
+  staffLink: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, paddingVertical: 16, marginBottom: 24,
+  },
+  staffLinkText: { fontSize: 14, color: '#94a3b8', fontWeight: '500' },
 });

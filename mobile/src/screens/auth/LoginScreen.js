@@ -7,7 +7,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 
-export default function LoginScreen({ onLogin }) {
+export default function LoginScreen({ onLogin, navigation }) {
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,12 +42,21 @@ export default function LoginScreen({ onLogin }) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        {/* Back button */}
+        <TouchableOpacity
+          onPress={() => navigation?.canGoBack() ? navigation.goBack() : navigation?.replace('Welcome')}
+          style={styles.backBtn}
+        >
+          <Ionicons name="arrow-back" size={22} color="#64748b" />
+          <Text style={styles.backBtnText}>Back</Text>
+        </TouchableOpacity>
+
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <Ionicons name="location" size={60} color="#1d4ed8" />
           </View>
           <Text style={styles.title}>Mela Seva</Text>
-          <Text style={styles.subtitle}>Smart Asset & Complaint Management</Text>
+          <Text style={styles.subtitle}>Staff Login</Text>
         </View>
 
         <View style={styles.form}>
@@ -102,7 +111,12 @@ export default function LoginScreen({ onLogin }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: 60 },
+  backBtn: {
+    position: 'absolute', top: 50, left: 20, zIndex: 10,
+    flexDirection: 'row', alignItems: 'center', padding: 8,
+  },
+  backBtnText: { fontSize: 15, color: '#64748b', marginLeft: 4, fontWeight: '500' },
   header: { alignItems: 'center', marginBottom: 48 },
   logoContainer: {
     width: 100, height: 100, borderRadius: 50,
