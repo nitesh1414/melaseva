@@ -144,9 +144,12 @@ router.post('/complaint-categories', authenticate, authorize('category:manage'),
 
 router.get('/complaint-categories', authenticate, async (req, res) => {
   try {
-    const query = { isDeleted: false, isActive: true };
+    // Admins see all (including inactive); public endpoint filters active only
+    const query = { isDeleted: false };
     if (req.query.event) query.event = req.query.event;
     if (req.query.department) query.department = req.query.department;
+    // Only filter active for public/non-admin requests
+    if (!req.query.includeInactive) query.isActive = true;
     
     const categories = await ComplaintCategory.find(query)
       .populate('department', 'name code')
@@ -154,6 +157,41 @@ router.get('/complaint-categories', authenticate, async (req, res) => {
     res.json({ success: true, data: categories });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch categories' });
+  }
+});
+
+// Update complaint category
+router.put('/complaint-categories/:id', authenticate, authorize('category:manage'), async (req, res) => {
+  try {
+    const category = await ComplaintCategory.findById(req.params.id);
+    if (!category || category.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+    const allowedFields = ['name', 'nameHi', 'department', 'defaultPriority', 'description', 'isActive', 'sortOrder'];
+    allowedFields.forEach(field => {
+      if (req.body[field] !== undefined) category[field] = req.body[field];
+    });
+    await category.save();
+    res.json({ success: true, data: category });
+  } catch (error) {
+    logger.error('Update category error:', error);
+    res.status(500).json({ success: false, message: 'Failed to update category' });
+  }
+});
+
+// Delete (soft) complaint category
+router.delete('/complaint-categories/:id', authenticate, authorize('category:manage'), async (req, res) => {
+  try {
+    const category = await ComplaintCategory.findById(req.params.id);
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+    category.isDeleted = true;
+    await category.save();
+    res.json({ success: true, message: 'Category deleted' });
+  } catch (error) {
+    logger.error('Delete category error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete category' });
   }
 });
 

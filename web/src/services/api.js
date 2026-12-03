@@ -141,6 +141,8 @@ export const mastersAPI = {
   // Complaint Categories
   createCategory: (data) => api.post('/masters/complaint-categories', data),
   listCategories: (params) => api.get('/masters/complaint-categories', { params }),
+  updateCategory: (id, data) => api.put(`/masters/complaint-categories/${id}`, data),
+  deleteCategory: (id) => api.delete(`/masters/complaint-categories/${id}`),
   
   // SLA Rules
   createSLARule: (data) => api.post('/masters/sla-rules', data),

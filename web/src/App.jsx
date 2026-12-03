@@ -14,6 +14,7 @@ import UserList from './pages/admin/UserList';
 import EventManagement from './pages/admin/EventManagement';
 import QRCodeManagement from './pages/admin/QRCodeManagement';
 import Reports from './pages/admin/Reports';
+import DepartmentCategory from './pages/admin/DepartmentCategory';
 import PublicComplaint from './pages/public/PublicComplaint';
 import PublicMap from './pages/public/PublicMap';
 import TrackComplaint from './pages/public/TrackComplaint';
@@ -72,6 +73,9 @@ function App() {
           
           {/* Event Management */}
           <Route path="events" element={<EventManagement />} />
+          
+          {/* Department & Category Management */}
+          <Route path="departments" element={<DepartmentCategory />} />
           
           {/* QR Code Management */}
           <Route path="qr-codes" element={<QRCodeManagement />} />
