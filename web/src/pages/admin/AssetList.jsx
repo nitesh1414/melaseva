@@ -13,7 +13,7 @@ export default function AssetList() {
   const [filters, setFilters] = useState({ page: 1, limit: 20, search: '', assetType: '', status: '' });
   const [newAsset, setNewAsset] = useState({
     assetType: 'ELECTRICAL_POLE', assetNumber: '', poleNumber: '',
-    latitude: '', longitude: '', description: '', status: 'UNVERIFIED',
+    description: '', status: 'UNVERIFIED',
   });
 
   const { data, isLoading } = useQuery({
@@ -186,16 +186,7 @@ export default function AssetList() {
                   <input className="input" value={newAsset.poleNumber} onChange={(e) => setNewAsset({ ...newAsset, poleNumber: e.target.value })} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label">Latitude</label>
-                  <input className="input" type="number" step="any" value={newAsset.latitude} onChange={(e) => setNewAsset({ ...newAsset, latitude: e.target.value })} placeholder="22.7196" />
-                </div>
-                <div>
-                  <label className="label">Longitude</label>
-                  <input className="input" type="number" step="any" value={newAsset.longitude} onChange={(e) => setNewAsset({ ...newAsset, longitude: e.target.value })} placeholder="75.8577" />
-                </div>
-              </div>
+
               <div>
                 <label className="label">Sector</label>
                 <select className="input" value={newAsset.sector} onChange={(e) => setNewAsset({ ...newAsset, sector: e.target.value })}>
@@ -217,7 +208,7 @@ export default function AssetList() {
             </div>
             <div className="flex justify-end space-x-2 mt-6">
               <button onClick={() => setShowAddModal(false)} className="btn-secondary">Cancel</button>
-              <button onClick={() => createMutation.mutate(newAsset)} disabled={createMutation.isLoading || !newAsset.assetNumber || !newAsset.latitude || !newAsset.longitude} className="btn-primary disabled:opacity-50">
+              <button onClick={() => createMutation.mutate(newAsset)} disabled={createMutation.isLoading || !newAsset.assetNumber} className="btn-primary disabled:opacity-50">
                 {createMutation.isLoading ? 'Creating...' : 'Create Asset'}
               </button>
             </div>

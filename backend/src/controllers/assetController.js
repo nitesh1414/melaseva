@@ -38,10 +38,10 @@ exports.createAsset = async (req, res) => {
       zone,
       department,
       event,
-      location: {
+      location: latitude && longitude ? {
         type: 'Point',
         coordinates: [parseFloat(longitude), parseFloat(latitude)],
-      },
+      } : undefined,
       gpsAccuracy: gpsAccuracy ? parseFloat(gpsAccuracy) : null,
       address: address || {},
       description,
@@ -64,6 +64,26 @@ exports.createAsset = async (req, res) => {
 
     await asset.save();
     await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
+
+    // Auto-generate QR code for the asset
+    const qrCodeData = JSON.stringify({
+      assetId: asset.assetId,
+      id: asset._id.toString(),
+      type: 'ASSET',
+    });
+    
+    const qrCode = new QRCode({
+      code: `QR-${asset.assetId}`,
+      type: 'ASSET',
+      data: qrCodeData,
+      asset: asset._id,
+      event: asset.event,
+      generatedBy: req.user._id,
+    });
+    
+    await qrCode.save();
+    asset.qrCode = { id: qrCode._id, code: qrCode.code };
+    await asset.save();
 
     await AuditLog.create({
       user: req.user._id,
@@ -226,6 +246,26 @@ exports.updateAsset = async (req, res) => {
     asset.updatedBy = req.user._id;
     await asset.save();
     await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
+
+    // Auto-generate QR code for the asset
+    const qrCodeData = JSON.stringify({
+      assetId: asset.assetId,
+      id: asset._id.toString(),
+      type: 'ASSET',
+    });
+    
+    const qrCode = new QRCode({
+      code: `QR-${asset.assetId}`,
+      type: 'ASSET',
+      data: qrCodeData,
+      asset: asset._id,
+      event: asset.event,
+      generatedBy: req.user._id,
+    });
+    
+    await qrCode.save();
+    asset.qrCode = { id: qrCode._id, code: qrCode.code };
+    await asset.save();
 
     await AuditLog.create({
       user: req.user._id,

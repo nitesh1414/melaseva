@@ -4,6 +4,7 @@ import { eventAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { FiPlus, FiEdit, FiCalendar, FiMapPin, FiX } from 'react-icons/fi';
+import LocationPicker from '../../components/LocationPicker';
 
 const emptyEvent = {
   name: '', code: '', description: '', startDate: '', endDate: '',
@@ -176,20 +177,12 @@ export default function EventManagement() {
                   <input className="input" value={formData.district} onChange={(e) => setFormData({...formData, district: e.target.value})} placeholder="Nagpur" />
                 </div>
               </div>
-              <div>
-                <label className="label">Address</label>
-                <input className="input" value={formData.location.address} onChange={(e) => setFormData({...formData, location: {...formData.location, address: e.target.value}})} placeholder="Full address" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label">Latitude</label>
-                  <input className="input" type="number" step="any" value={formData.location.latitude} onChange={(e) => setFormData({...formData, location: {...formData.location, latitude: e.target.value}})} placeholder="21.1458" />
-                </div>
-                <div>
-                  <label className="label">Longitude</label>
-                  <input className="input" type="number" step="any" value={formData.location.longitude} onChange={(e) => setFormData({...formData, location: {...formData.location, longitude: e.target.value}})} placeholder="79.0882" />
-                </div>
-              </div>
+              <LocationPicker
+                value={formData.location}
+                onChange={(location) => setFormData({...formData, location})}
+                label="Event Location"
+                required={true}
+              />
               <div>
                 <label className="label">Status</label>
                 <select className="input" value={formData.status} onChange={(e) => setFormData({...formData, status: e.target.value})}>
