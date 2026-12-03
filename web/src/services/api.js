@@ -71,6 +71,7 @@ export const complaintAPI = {
   list: (params) => api.get('/complaints', { params }),
   get: (id) => api.get(`/complaints/${id}`),
   assign: (id, data) => api.put(`/complaints/${id}/assign`, data),
+  reassignDepartment: (id, data) => api.put(`/complaints/${id}/reassign-department`, data),
   updateStatus: (id, data) => api.put(`/complaints/${id}/status`, data),
   resolve: (id, data) => api.put(`/complaints/${id}/resolve`, data),
   track: (params) => api.get('/complaints/track', { params }),

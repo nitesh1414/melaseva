@@ -28,6 +28,11 @@ export default function ComplaintDetail() {
   const [resolveFiles, setResolveFiles] = useState([]);
   const resolveFileRef = useRef(null);
 
+  // Department reassignment state
+  const [showDeptReassignModal, setShowDeptReassignModal] = useState(false);
+  const [newDeptId, setNewDeptId] = useState('');
+  const [deptReassignRemarks, setDeptReassignRemarks] = useState('');
+
   const { data: complaint, isLoading } = useQuery({
     queryKey: ['complaint', id],
     queryFn: () => complaintAPI.get(id).then(res => res.data.data),
@@ -89,6 +94,18 @@ export default function ComplaintDetail() {
       setResolveFiles([]);
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to resolve complaint'),
+  });
+
+  const reassignDeptMutation = useMutation({
+    mutationFn: (data) => complaintAPI.reassignDepartment(id, data),
+    onSuccess: (res) => {
+      toast.success(res.data.message || 'Department reassigned successfully');
+      queryClient.invalidateQueries(['complaint', id]);
+      setShowDeptReassignModal(false);
+      setNewDeptId('');
+      setDeptReassignRemarks('');
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to reassign department'),
   });
 
   const handleAssign = () => {
@@ -567,10 +584,96 @@ export default function ComplaintDetail() {
               {['NEW', 'ASSIGNED'].includes(c.status) && (
                 <button onClick={() => updateStatusMutation.mutate({ status: 'ESCALATED', remarks: 'Escalated' })} className="w-full bg-red-100 text-red-700 hover:bg-red-200 font-medium py-2 px-4 rounded-lg text-sm">Escalate</button>
               )}
+              
+              {/* Department Reassignment */}
+              {['NEW', 'ASSIGNED', 'RECEIVED', 'IN_PROGRESS'].includes(c.status) && (
+                <button 
+                  onClick={() => setShowDeptReassignModal(true)}
+                  className="w-full bg-orange-100 text-orange-700 hover:bg-orange-200 font-medium py-2 px-4 rounded-lg text-sm"
+                >
+                  Reassign Department
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Department Reassignment Modal */}
+      {showDeptReassignModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowDeptReassignModal(false)}>
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold">Reassign Department</h3>
+              <button onClick={() => setShowDeptReassignModal(false)} className="text-gray-400 hover:text-gray-600">
+                <FiX className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="mb-4">
+              <p className="text-sm text-gray-600 mb-2">
+                Current Department: <span className="font-medium">{c.department?.name || 'None'}</span>
+              </p>
+              <p className="text-xs text-gray-500">
+                Warning: This will unassign the current user and reset status to NEW.
+              </p>
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-2">Select New Department *</label>
+              <select
+                value={newDeptId}
+                onChange={(e) => setNewDeptId(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                required
+              >
+                <option value="">-- Select Department --</option>
+                {departments?.map((dept) => (
+                  <option key={dept._id} value={dept._id}>
+                    {dept.name}{dept._id === c.department?._id ? ' (Current)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-2">Remarks</label>
+              <textarea
+                value={deptReassignRemarks}
+                onChange={(e) => setDeptReassignRemarks(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                rows={3}
+                placeholder="Reason for reassignment..."
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button 
+                onClick={() => setShowDeptReassignModal(false)} 
+                className="flex-1 btn-secondary"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={() => {
+                  if (!newDeptId) {
+                    toast.error('Please select a department');
+                    return;
+                  }
+                  reassignDeptMutation.mutate({
+                    departmentId: newDeptId,
+                    remarks: deptReassignRemarks || 'Department reassigned',
+                  });
+                }}
+                disabled={reassignDeptMutation.isPending || !newDeptId}
+                className="flex-1 btn-primary"
+              >
+                {reassignDeptMutation.isPending ? 'Reassigning...' : 'Reassign'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

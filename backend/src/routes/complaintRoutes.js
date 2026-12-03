@@ -7,8 +7,8 @@ const { authorize } = require('../middleware/authorization');
 const { uploadComplaintPhoto, uploadResolutionPhoto } = require('../middleware/upload');
 const {
   createComplaint, getComplaints, getComplaint, assignComplaint,
-  updateComplaintStatus, resolveComplaint, getDashboardStats,
-  trackComplaint, getComplaintsForMap, createPublicComplaint,
+  reassignDepartment, updateComplaintStatus, resolveComplaint,
+  getDashboardStats, trackComplaint, getComplaintsForMap, createPublicComplaint,
 } = require('../controllers/complaintController');
 
 // Upload middleware for public complaints (multiple files, field name 'attachments')
@@ -44,6 +44,7 @@ router.get('/dashboard/:eventId', authenticate, getDashboardStats);
 router.get('/', authenticate, getComplaints);
 router.get('/:id', authenticate, getComplaint);
 router.put('/:id/assign', authenticate, authorize('complaint:assign'), assignComplaint);
+router.put('/:id/reassign-department', authenticate, authorize('complaint:assign'), reassignDepartment);
 router.put('/:id/status', authenticate, authorize('complaint:update'), updateComplaintStatus);
 // Resolution upload — support multiple proof files
 const config = require('../config');

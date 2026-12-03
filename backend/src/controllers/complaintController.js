@@ -386,6 +386,111 @@ exports.assignComplaint = async (req, res) => {
   }
 };
 
+// PUT /api/complaints/:id/reassign-department - Reassign complaint to different department
+exports.reassignDepartment = async (req, res) => {
+  try {
+    const { departmentId, remarks } = req.body;
+    
+    const complaint = await Complaint.findById(req.params.id).populate('department', 'name');
+    if (!complaint) {
+      return res.status(404).json({
+        success: false,
+        message: 'Complaint not found',
+      });
+    }
+
+    const mongoose = require('mongoose');
+    if (!mongoose.Types.ObjectId.isValid(departmentId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid department ID',
+      });
+    }
+
+    // Validate new department exists
+    const Department = require('../models/Department');
+    const newDepartment = await Department.findById(departmentId);
+    if (!newDepartment) {
+      return res.status(404).json({
+        success: false,
+        message: 'Department not found',
+      });
+    }
+
+    // Check if actually changing department
+    if (complaint.department._id.toString() === departmentId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Complaint is already in this department',
+      });
+    }
+
+    const oldDepartment = complaint.department.name;
+    const previousStatus = complaint.status;
+
+    // Update department
+    complaint.department = departmentId;
+    
+    // Clear assignment since department changed
+    if (complaint.assignedTo) {
+      complaint.assignedTo = null;
+      complaint.assignedBy = null;
+      complaint.assignedAt = null;
+      complaint.assignedRemarks = null;
+    }
+
+    // Reset status to NEW
+    complaint.status = COMPLAINT_STATUS.NEW;
+
+    // Add to status history
+    complaint.statusHistory.push({
+      status: COMPLAINT_STATUS.NEW,
+      changedBy: req.user._id,
+      remarks: remarks || `Department changed from ${oldDepartment} to ${newDepartment.name}`,
+      fromStatus: previousStatus,
+    });
+
+    await complaint.save();
+    await complaint.populate(['department', 'event']);
+
+    // Audit log
+    await AuditLog.create({
+      user: req.user._id,
+      action: 'REASSIGN_DEPARTMENT',
+      module: 'COMPLAINT',
+      recordId: complaint._id,
+      recordModel: 'Complaint',
+      previousValue: { department: oldDepartment, status: previousStatus },
+      newValue: { department: newDepartment.name, status: COMPLAINT_STATUS.NEW },
+      description: `Complaint ${complaint.complaintNumber} reassigned from ${oldDepartment} to ${newDepartment.name}`,
+      event: complaint.event,
+      ipAddress: req.ip,
+    });
+
+    // Emit socket event
+    if (global.io) {
+      global.io.to(`event_${complaint.event}`).emit('complaintUpdated', {
+        type: 'DEPARTMENT_REASSIGNED',
+        complaintId: complaint._id,
+        fromDepartment: oldDepartment,
+        toDepartment: newDepartment.name,
+      });
+    }
+
+    res.json({
+      success: true,
+      message: `Complaint reassigned from ${oldDepartment} to ${newDepartment.name}`,
+      data: complaint,
+    });
+  } catch (error) {
+    logger.error('Reassign department error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to reassign department',
+    });
+  }
+};
+
 // PUT /api/complaints/:id/status
 exports.updateComplaintStatus = async (req, res) => {
   try {
