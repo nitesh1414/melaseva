@@ -295,7 +295,22 @@ exports.getComplaint = async (req, res) => {
 exports.assignComplaint = async (req, res) => {
   try {
     const { assignedTo, priority, assignedRemarks } = req.body;
-    
+
+    if (!assignedTo) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select an officer to assign the complaint to',
+      });
+    }
+
+    const mongoose = require('mongoose');
+    if (!mongoose.Types.ObjectId.isValid(assignedTo)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid officer ID',
+      });
+    }
+
     const complaint = await Complaint.findById(req.params.id);
     if (!complaint) {
       return res.status(404).json({
@@ -602,13 +617,13 @@ exports.getDashboardStats = async (req, res) => {
       Complaint.countDocuments({ ...baseQuery, status: COMPLAINT_STATUS.ESCALATED }),
       Complaint.countDocuments({
         ...baseQuery,
-        status: { $nin: [COMPLAINT_STATUS.CLOSED, COMPLAINT_STATUS.RESOLVED, COMPLAINT_STATUS.REJECTED] },
+        status: { $not: { $in: [COMPLAINT_STATUS.CLOSED, COMPLAINT_STATUS.RESOLVED, COMPLAINT_STATUS.REJECTED] } },
         'sla.deadline': { $lt: new Date() },
       }),
       Complaint.countDocuments({
         ...baseQuery,
         assignedTo: null,
-        status: { $nin: [COMPLAINT_STATUS.CLOSED, COMPLAINT_STATUS.REJECTED] },
+        status: { $not: { $in: [COMPLAINT_STATUS.CLOSED, COMPLAINT_STATUS.REJECTED] } },
       }),
     ]);
 

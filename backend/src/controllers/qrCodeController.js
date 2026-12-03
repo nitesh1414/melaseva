@@ -100,7 +100,6 @@ exports.generateQRCode = async (req, res) => {
       code,
       event: eventId,
       poleNumber,
-      location: locationData,
       gpsAccuracy: gpsAccuracy ? parseFloat(gpsAccuracy) : null,
       url,
       qrImage: `/uploads/qr-codes/${code}.png`,
@@ -116,6 +115,11 @@ exports.generateQRCode = async (req, res) => {
       installationStatus: 'GENERATED',
       createdBy: req.user._id,
     });
+
+    // Only set location if GPS coordinates were provided (avoid 2dsphere index error)
+    if (locationData) {
+      qrCode.location = locationData;
+    }
 
     await qrCode.save();
 
@@ -211,10 +215,6 @@ exports.bulkGenerateQRCodes = async (req, res) => {
           code,
           event,
           poleNumber: entry.poleNumber,
-          location: {
-            type: 'Point',
-            coordinates: [parseFloat(entry.longitude), parseFloat(entry.latitude)],
-          },
           gpsAccuracy: entry.gpsAccuracy ? parseFloat(entry.gpsAccuracy) : null,
           url,
           qrImage: `/uploads/qr-codes/${code}.png`,
@@ -230,6 +230,16 @@ exports.bulkGenerateQRCodes = async (req, res) => {
           installationStatus: 'GENERATED',
           createdBy: req.user._id,
         });
+
+        // Only set location if valid coordinates exist
+        const bulkLat = parseFloat(entry.latitude);
+        const bulkLng = parseFloat(entry.longitude);
+        if (bulkLat && bulkLng && !isNaN(bulkLat) && !isNaN(bulkLng)) {
+          qrCode.location = {
+            type: 'Point',
+            coordinates: [bulkLng, bulkLat],
+          };
+        }
 
         await qrCode.save();
         results.generated.push({ code, poleNumber: entry.poleNumber, id: qrCode._id });
@@ -502,12 +512,12 @@ exports.getAssetByQRCode = async (req, res) => {
         poleNumber: qrCode.poleNumber,
         url: qrCode.url,
       },
-      // GPS location from QR code - always available
-      location: {
+      // GPS location from QR code (null if not set)
+      location: qrCode.location ? {
         type: 'Point',
         coordinates: qrCode.location.coordinates,
         accuracy: qrCode.gpsAccuracy,
-      },
+      } : null,
       label: qrCode.label,
       event: qrCode.event,
     };

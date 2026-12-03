@@ -94,6 +94,9 @@ app.use('/api/qr-codes', require('./routes/qrCodeRoutes'));
 app.use('/api/feedback', require('./routes/feedbackRoutes'));
 app.use('/api/masters', require('./routes/masterRoutes'));
 
+// Favicon — suppress 404 noise from browsers
+app.get('/favicon.ico', (req, res) => res.status(204).end());
+
 // Root endpoint
 app.get('/', (req, res) => {
   res.json({
@@ -108,6 +111,15 @@ app.get('/', (req, res) => {
       facilities: '/api/facilities',
     },
     frontend: 'http://localhost:5173',
+  });
+});
+
+// /api base — health check
+app.get('/api', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Mela Seva API is running',
+    version: '1.0.0',
   });
 });
 

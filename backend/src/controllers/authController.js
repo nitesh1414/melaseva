@@ -130,13 +130,27 @@ exports.refreshToken = async (req, res) => {
       });
     }
 
-    const decoded = jwt.verify(refreshToken, config.JWT_REFRESH_SECRET);
+    let decoded;
+    try {
+      decoded = jwt.verify(refreshToken, config.JWT_REFRESH_SECRET);
+    } catch (err) {
+      // Clear the expired/invalid refresh token from the user if we can identify them
+      return res.status(401).json({
+        success: false,
+        message: err.name === 'TokenExpiredError'
+          ? 'Refresh token expired. Please login again.'
+          : 'Invalid refresh token. Please login again.',
+        code: 'REFRESH_TOKEN_EXPIRED',
+      });
+    }
+
     const user = await User.findById(decoded.id).select('+refreshToken').populate('department event');
 
     if (!user || user.refreshToken !== refreshToken) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid refresh token',
+        message: 'Invalid refresh token. Please login again.',
+        code: 'REFRESH_TOKEN_INVALID',
       });
     }
 
@@ -151,7 +165,7 @@ exports.refreshToken = async (req, res) => {
       data: tokens,
     });
   } catch (error) {
-    logger.error('Token refresh error:', error);
+    logger.error('Token refresh error:', error.message);
     res.status(401).json({
       success: false,
       message: 'Invalid refresh token',
