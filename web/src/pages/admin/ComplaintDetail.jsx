@@ -1,6 +1,6 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { complaintAPI, mastersAPI, userAPI, api } from '../../services/api';
+import api, { complaintAPI, mastersAPI, userAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import { useState, useRef } from 'react';
 import toast from 'react-hot-toast';
