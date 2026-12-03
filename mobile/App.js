@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 
 import LoginScreen from './src/screens/auth/LoginScreen';
 import OfficerDashboard from './src/screens/officer/OfficerDashboard';
@@ -106,8 +106,8 @@ export default function App() {
 
   const loadStoredData = useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem('userToken');
-      const user = await AsyncStorage.getItem('userData');
+      const token = await SecureStore.getItemAsync('userToken');
+      const user = await SecureStore.getItemAsync('userData');
       if (token && user) {
         setUserToken(token);
         setUserData(JSON.parse(user));
@@ -132,15 +132,15 @@ export default function App() {
   const handleLogin = async (token, user) => {
     setUserToken(token);
     setUserData(user);
-    await AsyncStorage.setItem('userToken', token);
-    await AsyncStorage.setItem('userData', JSON.stringify(user));
+    await SecureStore.setItemAsync('userToken', token);
+    await SecureStore.setItemAsync('userData', JSON.stringify(user));
   };
 
   const handleLogout = async () => {
     setUserToken(null);
     setUserData(null);
-    await AsyncStorage.removeItem('userToken');
-    await AsyncStorage.removeItem('userData');
+    await SecureStore.deleteItemAsync('userToken');
+    await SecureStore.deleteItemAsync('userData');
   };
 
   if (isLoading) {
