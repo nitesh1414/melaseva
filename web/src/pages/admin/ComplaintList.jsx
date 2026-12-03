@@ -1,16 +1,20 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { complaintAPI, mastersAPI } from '../../services/api';
+import { complaintAPI, mastersAPI, userAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
-import { FiSearch, FiFilter, FiDownload, FiEye } from 'react-icons/fi';
+import toast from 'react-hot-toast';
+import { FiSearch, FiDownload, FiEye, FiUserPlus, FiCheck, FiX } from 'react-icons/fi';
 
 export default function ComplaintList() {
   const user = useAuthStore((state) => state.user);
   const eventId = user?.event?._id || user?.event;
+  const queryClient = useQueryClient();
   const [filters, setFilters] = useState({
     page: 1, limit: 20, status: '', department: '', search: '', priority: '',
   });
+  const [assigningId, setAssigningId] = useState(null);
+  const [assignUserId, setAssignUserId] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['complaints', eventId, filters],
@@ -24,8 +28,50 @@ export default function ComplaintList() {
     enabled: !!eventId,
   });
 
+  // Fetch assignable staff
+  const { data: staffUsers } = useQuery({
+    queryKey: ['staff-users-list', eventId],
+    queryFn: async () => {
+      const res = await userAPI.list({ event: eventId, limit: 200 });
+      const allUsers = res.data?.data || res.data?.users || [];
+      return allUsers.filter(u =>
+        ['FIELD_STAFF', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN'].includes(u.role)
+      );
+    },
+    enabled: !!eventId,
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: ({ id, data }) => complaintAPI.assign(id, data),
+    onSuccess: () => {
+      toast.success('Complaint assigned');
+      queryClient.invalidateQueries(['complaints', eventId]);
+      setAssigningId(null);
+      setAssignUserId('');
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to assign');
+    },
+  });
+
+  const handleAssign = (complaintId) => {
+    if (!assignUserId) {
+      toast.error('Please select a staff member');
+      return;
+    }
+    const staffMember = staffUsers?.find(u => u._id === assignUserId);
+    assignMutation.mutate({
+      id: complaintId,
+      data: {
+        assignedTo: assignUserId,
+        assignedRemarks: `Assigned to ${staffMember?.name || 'staff'}`,
+      },
+    });
+  };
+
   const complaints = data?.data || [];
   const pagination = data?.pagination || {};
+  const canAssign = ['SUPER_ADMIN', 'EVENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'MIS_EXECUTIVE'].includes(user?.role);
 
   const statusColors = {
     NEW: 'bg-blue-100 text-blue-800',
@@ -108,7 +154,7 @@ export default function ComplaintList() {
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Priority</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Assigned To</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -118,36 +164,104 @@ export default function ComplaintList() {
                 <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">No complaints found</td></tr>
               ) : (
                 complaints.map((c) => (
-                  <tr key={c._id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-sm font-mono font-semibold text-primary-700">
-                      {c.complaintNumber}
-                    </td>
-                    <td className="px-4 py-3 text-sm">{c.category}</td>
-                    <td className="px-4 py-3 text-sm">{c.department?.name || '-'}</td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-1 text-xs rounded-full font-medium ${statusColors[c.status] || 'bg-gray-100'}`}>
-                        {c.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs font-medium ${
-                        c.priority === 'CRITICAL' ? 'text-red-600' :
-                        c.priority === 'HIGH' ? 'text-orange-600' :
-                        c.priority === 'MEDIUM' ? 'text-yellow-600' : 'text-gray-600'
-                      }`}>
-                        {c.priority}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-sm">{c.assignedTo?.name || 'Unassigned'}</td>
-                    <td className="px-4 py-3 text-sm text-gray-500">
-                      {new Date(c.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Link to={`/complaints/${c._id}`} className="text-primary-600 hover:text-primary-800">
-                        <FiEye size={18} />
-                      </Link>
-                    </td>
-                  </tr>
+                  <>
+                    <tr key={c._id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 text-sm font-mono font-semibold text-primary-700">
+                        {c.complaintNumber}
+                      </td>
+                      <td className="px-4 py-3 text-sm">{c.category}</td>
+                      <td className="px-4 py-3 text-sm">{c.department?.name || '-'}</td>
+                      <td className="px-4 py-3">
+                        <span className={`px-2 py-1 text-xs rounded-full font-medium ${statusColors[c.status] || 'bg-gray-100'}`}>
+                          {c.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`text-xs font-medium ${
+                          c.priority === 'CRITICAL' ? 'text-red-600' :
+                          c.priority === 'HIGH' ? 'text-orange-600' :
+                          c.priority === 'MEDIUM' ? 'text-yellow-600' : 'text-gray-600'
+                        }`}>
+                          {c.priority}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        {c.assignedTo ? (
+                          <span className="text-green-700 font-medium">{c.assignedTo.name}</span>
+                        ) : (
+                          <span className="text-gray-400 italic">Unassigned</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-500">
+                        {new Date(c.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center space-x-2">
+                          <Link to={`/complaints/${c._id}`} className="text-primary-600 hover:text-primary-800" title="View details">
+                            <FiEye size={18} />
+                          </Link>
+                          {canAssign && c.status !== 'CLOSED' && (
+                            <button
+                              onClick={() => {
+                                if (assigningId === c._id) {
+                                  setAssigningId(null);
+                                  setAssignUserId('');
+                                } else {
+                                  setAssigningId(c._id);
+                                  setAssignUserId(c.assignedTo?._id || '');
+                                }
+                              }}
+                              className={`p-1 rounded ${assigningId === c._id ? 'bg-primary-100 text-primary-700' : 'text-amber-600 hover:bg-amber-50'}`}
+                              title={c.assignedTo ? 'Re-assign' : 'Assign staff'}
+                            >
+                              <FiUserPlus size={16} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {/* Inline assign row */}
+                    {assigningId === c._id && (
+                      <tr className="bg-amber-50 border-l-4 border-amber-400">
+                        <td colSpan={8} className="px-4 py-3">
+                          <div className="flex flex-wrap items-end gap-3">
+                            <div className="flex-1 min-w-[200px]">
+                              <label className="block text-xs font-medium text-gray-600 mb-1">Assign to Staff</label>
+                              <select
+                                className="input w-full text-sm"
+                                value={assignUserId}
+                                onChange={(e) => setAssignUserId(e.target.value)}
+                              >
+                                <option value="">-- Select Staff --</option>
+                                {(staffUsers || []).map(u => (
+                                  <option key={u._id} value={u._id}>
+                                    {u.name} ({u.role?.replace(/_/g, ' ')}) {u.department?.name ? `- ${u.department.name}` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <button
+                              onClick={() => handleAssign(c._id)}
+                              disabled={!assignUserId || assignMutation.isPending}
+                              className="btn-primary text-sm flex items-center disabled:opacity-50"
+                            >
+                              {assignMutation.isPending ? (
+                                <><div className="animate-spin h-4 w-4 border-2 border-white rounded-full border-t-transparent mr-1" /> Assigning...</>
+                              ) : (
+                                <><FiCheck className="mr-1" size={14} /> Assign</>
+                              )}
+                            </button>
+                            <button
+                              onClick={() => { setAssigningId(null); setAssignUserId(''); }}
+                              className="btn-secondary text-sm flex items-center"
+                            >
+                              <FiX className="mr-1" size={14} /> Cancel
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
                 ))
               )}
             </tbody>

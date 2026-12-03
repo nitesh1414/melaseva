@@ -1,10 +1,11 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../contexts/AuthContext';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   FiHome, FiAlertCircle, FiMap, FiUsers, FiSettings, FiMenu, FiX,
-  FiLogOut, FiGrid, FiMapPin, FiBarChart2, FiBox, FiBell
+  FiLogOut, FiGrid, FiMapPin, FiBarChart2, FiBox, FiBell,
+  FiChevronLeft, FiChevronRight
 } from 'react-icons/fi';
 
 const navigation = [
@@ -38,7 +39,14 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    return localStorage.getItem('sidebarCollapsed') === 'true';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('sidebarCollapsed', collapsed);
+  }, [collapsed]);
 
   const handleLogout = async () => {
     await logout();
@@ -51,33 +59,59 @@ export default function Layout() {
     localStorage.setItem('language', newLang);
   };
 
+  const toggleCollapse = () => setCollapsed(prev => !prev);
+
+  const sidebarWidth = collapsed ? 'w-16' : 'w-64';
+  const mainMargin = collapsed ? 'lg:pl-16' : 'lg:pl-64';
+
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Mobile sidebar backdrop */}
-      {sidebarOpen && (
+      {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-gray-600 bg-opacity-75 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-primary-800 transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between h-16 px-4 bg-primary-900">
-          <Link to="/dashboard" className="flex items-center">
-            <div className="w-8 h-8 bg-saffron-500 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-sm">MS</span>
-            </div>
-            <span className="ml-2 text-white font-semibold text-lg">Mela Seva</span>
-          </Link>
+      <aside className={`fixed inset-y-0 left-0 z-50 ${sidebarWidth} bg-primary-800 transform transition-all duration-300 ease-in-out lg:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        {/* Header */}
+        <div className={`flex items-center h-16 px-3 bg-primary-900 ${collapsed ? 'justify-center' : 'justify-between'}`}>
+          {!collapsed && (
+            <Link to="/dashboard" className="flex items-center overflow-hidden">
+              <div className="w-8 h-8 bg-saffron-500 rounded-lg flex items-center justify-center flex-shrink-0">
+                <span className="text-white font-bold text-sm">MS</span>
+              </div>
+              <span className="ml-2 text-white font-semibold text-lg whitespace-nowrap">Mela Seva</span>
+            </Link>
+          )}
+          {collapsed && (
+            <Link to="/dashboard" className="flex items-center justify-center">
+              <div className="w-8 h-8 bg-saffron-500 rounded-lg flex items-center justify-center">
+                <span className="text-white font-bold text-sm">MS</span>
+              </div>
+            </Link>
+          )}
+          {/* Mobile close */}
           <button
-            onClick={() => setSidebarOpen(false)}
+            onClick={() => setMobileOpen(false)}
             className="lg:hidden text-white"
           >
             <FiX size={24} />
           </button>
         </div>
 
+        {/* Collapse toggle — desktop only */}
+        <button
+          onClick={toggleCollapse}
+          className="hidden lg:flex absolute -right-3 top-20 w-6 h-6 bg-primary-700 hover:bg-primary-600 text-white rounded-full items-center justify-center shadow-md z-50 transition-colors"
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <FiChevronRight size={14} /> : <FiChevronLeft size={14} />}
+        </button>
+
+        {/* Nav items */}
         <nav className="mt-5 px-2 space-y-1">
           {navigation.map((item) => {
             const Icon = item.icon;
@@ -86,66 +120,110 @@ export default function Layout() {
               <Link
                 key={item.name}
                 to={item.path}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                onClick={() => setMobileOpen(false)}
+                title={collapsed ? navLabels[item.name] : undefined}
+                className={`flex items-center rounded-lg text-sm font-medium transition-colors ${
+                  collapsed ? 'justify-center px-2 py-3' : 'px-3 py-2'
+                } ${
                   isActive
                     ? 'bg-primary-700 text-white'
                     : 'text-primary-100 hover:bg-primary-700 hover:text-white'
                 }`}
               >
-                <Icon className="mr-3 h-5 w-5" />
-                {navLabels[item.name]}
+                <Icon className={`${collapsed ? 'h-6 w-6' : 'h-5 w-5 mr-3'} flex-shrink-0`} />
+                {!collapsed && <span className="whitespace-nowrap">{navLabels[item.name]}</span>}
               </Link>
             );
           })}
         </nav>
 
-        <div className="absolute bottom-0 left-0 right-0 p-4">
-          <div className="flex items-center mb-3">
-            <div className="w-10 h-10 bg-primary-600 rounded-full flex items-center justify-center">
-              <span className="text-white font-medium">
-                {user?.name?.charAt(0) || 'U'}
-              </span>
+        {/* Bottom user section */}
+        <div className={`absolute bottom-0 left-0 right-0 ${collapsed ? 'p-2' : 'p-4'}`}>
+          {collapsed ? (
+            <div className="flex flex-col items-center space-y-2">
+              <div className="w-9 h-9 bg-primary-600 rounded-full flex items-center justify-center" title={user?.name}>
+                <span className="text-white font-medium text-sm">
+                  {user?.name?.charAt(0) || 'U'}
+                </span>
+              </div>
+              <div className="flex flex-col space-y-1">
+                <button
+                  onClick={toggleLanguage}
+                  className="p-1.5 text-primary-200 hover:text-white bg-primary-700 rounded text-xs"
+                  title={i18n.language === 'en' ? 'Switch to Hindi' : 'Switch to English'}
+                >
+                  {i18n.language === 'en' ? 'हि' : 'En'}
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="p-1.5 text-primary-200 hover:text-white bg-primary-700 rounded"
+                  title="Logout"
+                >
+                  <FiLogOut size={14} />
+                </button>
+              </div>
             </div>
-            <div className="ml-3">
-              <p className="text-sm font-medium text-white">{user?.name}</p>
-              <p className="text-xs text-primary-200">{user?.role}</p>
-            </div>
-          </div>
-          <div className="flex space-x-2">
-            <button
-              onClick={toggleLanguage}
-              className="flex-1 py-1.5 px-2 text-xs text-primary-200 hover:text-white bg-primary-700 rounded"
-            >
-              {i18n.language === 'en' ? 'हिन्दी' : 'English'}
-            </button>
-            <button
-              onClick={handleLogout}
-              className="flex items-center py-1.5 px-2 text-xs text-primary-200 hover:text-white bg-primary-700 rounded"
-            >
-              <FiLogOut className="mr-1" size={14} />
-              Logout
-            </button>
-          </div>
+          ) : (
+            <>
+              <div className="flex items-center mb-3">
+                <div className="w-10 h-10 bg-primary-600 rounded-full flex items-center justify-center">
+                  <span className="text-white font-medium">
+                    {user?.name?.charAt(0) || 'U'}
+                  </span>
+                </div>
+                <div className="ml-3 overflow-hidden">
+                  <p className="text-sm font-medium text-white truncate">{user?.name}</p>
+                  <p className="text-xs text-primary-200">{user?.role}</p>
+                </div>
+              </div>
+              <div className="flex space-x-2">
+                <button
+                  onClick={toggleLanguage}
+                  className="flex-1 py-1.5 px-2 text-xs text-primary-200 hover:text-white bg-primary-700 rounded"
+                >
+                  {i18n.language === 'en' ? 'हिन्दी' : 'English'}
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center py-1.5 px-2 text-xs text-primary-200 hover:text-white bg-primary-700 rounded"
+                >
+                  <FiLogOut className="mr-1" size={14} />
+                  Logout
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </aside>
 
       {/* Main Content */}
-      <div className="lg:pl-64">
+      <div className={`${mainMargin} transition-all duration-300`}>
         {/* Top bar */}
         <header className="sticky top-0 z-30 bg-white shadow-sm">
           <div className="flex items-center justify-between h-16 px-4">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden text-gray-500 hover:text-gray-700"
-            >
-              <FiMenu size={24} />
-            </button>
-            
-            <div className="flex-1 ml-4 lg:ml-0">
-              <h1 className="text-lg font-semibold text-gray-800">
-                {navLabels[navigation.find(n => location.pathname.startsWith(n.path))?.name] || 'Mela Seva'}
-              </h1>
+            <div className="flex items-center">
+              {/* Mobile hamburger */}
+              <button
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden text-gray-500 hover:text-gray-700"
+              >
+                <FiMenu size={24} />
+              </button>
+
+              {/* Desktop collapse toggle (in top bar too) */}
+              <button
+                onClick={toggleCollapse}
+                className="hidden lg:flex items-center text-gray-500 hover:text-gray-700 mr-3"
+                title={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+              >
+                <FiMenu size={20} />
+              </button>
+
+              <div className="ml-2 lg:ml-0">
+                <h1 className="text-lg font-semibold text-gray-800">
+                  {navLabels[navigation.find(n => location.pathname.startsWith(n.path))?.name] || 'Mela Seva'}
+                </h1>
+              </div>
             </div>
 
             <div className="flex items-center space-x-4">

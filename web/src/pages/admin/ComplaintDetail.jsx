@@ -1,11 +1,11 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { complaintAPI, mastersAPI } from '../../services/api';
+import { complaintAPI, mastersAPI, userAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import { FiArrowLeft, FiClock, FiUser, FiMapPin, FiPhone, FiCheck, FiAlertTriangle } from 'react-icons/fi';
+import { FiArrowLeft, FiClock, FiUser, FiMapPin, FiPhone, FiCheck, FiAlertTriangle, FiUserPlus } from 'react-icons/fi';
 
 export default function ComplaintDetail() {
   const { id } = useParams();
@@ -13,7 +13,9 @@ export default function ComplaintDetail() {
   const user = useAuthStore((state) => state.user);
   const eventId = user?.event?._id || user?.event;
   const queryClient = useQueryClient();
-  const [statusAction, setStatusAction] = useState('');
+  const [assignUserId, setAssignUserId] = useState('');
+  const [assignRemarks, setAssignRemarks] = useState('');
+  const [showAssignForm, setShowAssignForm] = useState(false);
 
   const { data: complaint, isLoading } = useQuery({
     queryKey: ['complaint', id],
@@ -26,23 +28,56 @@ export default function ComplaintDetail() {
     enabled: !!eventId,
   });
 
+  // Fetch staff users for assignment (FIELD_STAFF + DEPARTMENT_OFFICER)
+  const { data: staffUsers } = useQuery({
+    queryKey: ['staff-users', eventId, complaint?.department?._id],
+    queryFn: async () => {
+      const params = { event: eventId, limit: 200 };
+      // Filter by department if complaint has one
+      if (complaint?.department?._id) {
+        params.department = complaint.department._id;
+      }
+      const res = await userAPI.list(params);
+      const allUsers = res.data?.data || res.data?.users || [];
+      // Only show assignable roles
+      return allUsers.filter(u =>
+        ['FIELD_STAFF', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN'].includes(u.role)
+      );
+    },
+    enabled: !!eventId && showAssignForm,
+  });
+
   const updateStatusMutation = useMutation({
     mutationFn: (data) => complaintAPI.updateStatus(id, data),
     onSuccess: () => {
       toast.success('Status updated');
       queryClient.invalidateQueries(['complaint', id]);
     },
-    onError: () => toast.error('Failed to update status'),
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to update status'),
   });
 
   const assignMutation = useMutation({
     mutationFn: (data) => complaintAPI.assign(id, data),
     onSuccess: () => {
-      toast.success('Complaint assigned');
+      toast.success('Complaint assigned successfully');
       queryClient.invalidateQueries(['complaint', id]);
+      setShowAssignForm(false);
+      setAssignUserId('');
+      setAssignRemarks('');
     },
-    onError: () => toast.error('Failed to assign'),
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to assign complaint'),
   });
+
+  const handleAssign = () => {
+    if (!assignUserId) {
+      toast.error('Please select a staff member');
+      return;
+    }
+    assignMutation.mutate({
+      assignedTo: assignUserId,
+      assignedRemarks: assignRemarks || `Assigned to ${staffUsers?.find(u => u._id === assignUserId)?.name || 'staff'}`,
+    });
+  };
 
   if (isLoading) {
     return <div className="flex justify-center py-12"><div className="animate-spin h-8 w-8 border-2 border-primary-600 rounded-full border-t-transparent"></div></div>;
@@ -53,6 +88,7 @@ export default function ComplaintDetail() {
   }
 
   const c = complaint;
+  const canAssign = ['SUPER_ADMIN', 'EVENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'MIS_EXECUTIVE'].includes(user?.role);
 
   return (
     <div className="space-y-6">
@@ -158,17 +194,95 @@ export default function ComplaintDetail() {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Assignment Info */}
+          {/* Assignment Section */}
           <div className="card">
-            <h3 className="text-lg font-semibold mb-4">Assignment</h3>
+            <h3 className="text-lg font-semibold mb-4 flex items-center">
+              <FiUserPlus className="mr-2" /> Assignment
+            </h3>
+
             {c.assignedTo ? (
-              <div className="text-sm space-y-2">
-                <p><span className="text-gray-500">Assigned To:</span> <span className="font-medium">{c.assignedTo?.name}</span></p>
-                <p><span className="text-gray-500">Assigned At:</span> {c.assignedAt ? new Date(c.assignedAt).toLocaleString() : '-'}</p>
-                {c.assignedRemarks && <p><span className="text-gray-500">Remarks:</span> {c.assignedRemarks}</p>}
+              <div className="space-y-3">
+                <div className="flex items-center bg-green-50 border border-green-200 rounded-lg p-3">
+                  <div className="w-10 h-10 bg-green-200 rounded-full flex items-center justify-center mr-3">
+                    <span className="text-green-800 font-bold text-sm">{c.assignedTo?.name?.charAt(0) || '?'}</span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-green-800">{c.assignedTo?.name}</p>
+                    <p className="text-xs text-green-600">{c.assignedTo?.role || 'Staff'}</p>
+                  </div>
+                </div>
+                <div className="text-sm space-y-1">
+                  <p><span className="text-gray-500">Assigned At:</span> {c.assignedAt ? new Date(c.assignedAt).toLocaleString() : '-'}</p>
+                  {c.assignedRemarks && <p><span className="text-gray-500">Remarks:</span> {c.assignedRemarks}</p>}
+                </div>
+                {/* Re-assign option */}
+                {canAssign && c.status !== 'CLOSED' && (
+                  <button
+                    onClick={() => setShowAssignForm(!showAssignForm)}
+                    className="w-full mt-2 text-sm text-primary-600 hover:text-primary-800 font-medium py-1.5 border border-primary-200 rounded-lg hover:bg-primary-50"
+                  >
+                    {showAssignForm ? 'Cancel' : 'Re-assign to another staff'}
+                  </button>
+                )}
               </div>
             ) : (
-              <p className="text-gray-500 text-sm">Not yet assigned</p>
+              <div className="space-y-3">
+                <p className="text-gray-500 text-sm">Not yet assigned</p>
+                {canAssign && (
+                  <button
+                    onClick={() => setShowAssignForm(!showAssignForm)}
+                    className="w-full btn-primary text-sm flex items-center justify-center"
+                  >
+                    <FiUserPlus className="mr-2" size={16} />
+                    Assign to Staff
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Assign Form */}
+            {showAssignForm && (
+              <div className="mt-4 pt-4 border-t space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Select Staff Member *</label>
+                  <select
+                    className="input w-full"
+                    value={assignUserId}
+                    onChange={(e) => setAssignUserId(e.target.value)}
+                  >
+                    <option value="">-- Choose Staff --</option>
+                    {(staffUsers || []).map(u => (
+                      <option key={u._id} value={u._id}>
+                        {u.name} ({u.role?.replace(/_/g, ' ')}) {u.department?.name ? `- ${u.department.name}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {!(staffUsers?.length) && (
+                    <p className="text-xs text-amber-600 mt-1">No staff found. Create users first.</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
+                  <textarea
+                    className="input w-full"
+                    rows={2}
+                    placeholder="Optional assignment notes..."
+                    value={assignRemarks}
+                    onChange={(e) => setAssignRemarks(e.target.value)}
+                  />
+                </div>
+                <button
+                  onClick={handleAssign}
+                  disabled={!assignUserId || assignMutation.isPending}
+                  className="w-full btn-primary text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                >
+                  {assignMutation.isPending ? (
+                    <><div className="animate-spin h-4 w-4 border-2 border-white rounded-full border-t-transparent mr-2" /> Assigning...</>
+                  ) : (
+                    <><FiCheck className="mr-1" /> Confirm Assignment</>
+                  )}
+                </button>
+              </div>
             )}
           </div>
 
@@ -185,6 +299,7 @@ export default function ComplaintDetail() {
                   {c.sla.breached && <p className="text-red-600 font-medium"><FiAlertTriangle className="inline mr-1" /> SLA Breached</p>}
                 </>
               )}
+              {!c.sla?.deadline && <p className="text-gray-400 text-sm">No SLA configured</p>}
             </div>
           </div>
 
