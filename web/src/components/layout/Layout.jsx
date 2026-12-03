@@ -139,61 +139,28 @@ export default function Layout() {
           })}
         </nav>
 
-        {/* Bottom user section */}
+        {/* Bottom user section - minimal when collapsed */}
         <div className={`absolute bottom-0 left-0 right-0 ${collapsed ? 'p-2' : 'p-4'}`}>
           {collapsed ? (
-            <div className="flex flex-col items-center space-y-2">
+            <div className="flex justify-center">
               <div className="w-9 h-9 bg-primary-600 rounded-full flex items-center justify-center" title={user?.name}>
                 <span className="text-white font-medium text-sm">
                   {user?.name?.charAt(0) || 'U'}
                 </span>
               </div>
-              <div className="flex flex-col space-y-1">
-                <button
-                  onClick={toggleLanguage}
-                  className="p-1.5 text-primary-200 hover:text-white bg-primary-700 rounded text-xs"
-                  title={i18n.language === 'en' ? 'Switch to Hindi' : 'Switch to English'}
-                >
-                  {i18n.language === 'en' ? 'हि' : 'En'}
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="p-1.5 text-primary-200 hover:text-white bg-primary-700 rounded"
-                  title="Logout"
-                >
-                  <FiLogOut size={14} />
-                </button>
-              </div>
             </div>
           ) : (
-            <>
-              <div className="flex items-center mb-3">
-                <div className="w-10 h-10 bg-primary-600 rounded-full flex items-center justify-center">
-                  <span className="text-white font-medium">
-                    {user?.name?.charAt(0) || 'U'}
-                  </span>
-                </div>
-                <div className="ml-3 overflow-hidden">
-                  <p className="text-sm font-medium text-white truncate">{user?.name}</p>
-                  <p className="text-xs text-primary-200">{user?.role}</p>
-                </div>
+            <div className="flex items-center">
+              <div className="w-10 h-10 bg-primary-600 rounded-full flex items-center justify-center">
+                <span className="text-white font-medium">
+                  {user?.name?.charAt(0) || 'U'}
+                </span>
               </div>
-              <div className="flex space-x-2">
-                <button
-                  onClick={toggleLanguage}
-                  className="flex-1 py-1.5 px-2 text-xs text-primary-200 hover:text-white bg-primary-700 rounded"
-                >
-                  {i18n.language === 'en' ? 'हिन्दी' : 'English'}
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center py-1.5 px-2 text-xs text-primary-200 hover:text-white bg-primary-700 rounded"
-                >
-                  <FiLogOut className="mr-1" size={14} />
-                  Logout
-                </button>
+              <div className="ml-3 overflow-hidden">
+                <p className="text-sm font-medium text-white truncate">{user?.name}</p>
+                <p className="text-xs text-primary-200">{user?.role?.replace(/_/g, ' ')}</p>
               </div>
-            </>
+            </div>
           )}
         </div>
       </aside>
@@ -229,11 +196,43 @@ export default function Layout() {
             </div>
 
             <div className="flex items-center space-x-4">
+              {/* Language button */}
+              <button
+                onClick={toggleLanguage}
+                className="px-3 py-1.5 text-sm text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                title={i18n.language === 'en' ? 'Switch to Hindi' : 'Switch to English'}
+              >
+                {i18n.language === 'en' ? 'हिन्दी' : 'English'}
+              </button>
+
+              {/* Notification bell */}
               <button className="relative text-gray-500 hover:text-gray-700">
                 <FiBell size={20} />
                 <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-white text-xs flex items-center justify-center">
                   3
                 </span>
+              </button>
+
+              {/* User details */}
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 bg-primary-600 rounded-full flex items-center justify-center">
+                  <span className="text-white font-medium text-sm">
+                    {user?.name?.charAt(0) || 'U'}
+                  </span>
+                </div>
+                <div className="hidden md:block">
+                  <p className="text-sm font-medium text-gray-800">{user?.name}</p>
+                  <p className="text-xs text-gray-500">{user?.role?.replace(/_/g, ' ')}</p>
+                </div>
+              </div>
+
+              {/* Logout button */}
+              <button
+                onClick={handleLogout}
+                className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                title="Logout"
+              >
+                <FiLogOut size={20} />
               </button>
             </div>
           </div>
