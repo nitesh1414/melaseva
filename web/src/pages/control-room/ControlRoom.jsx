@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { complaintAPI, mastersAPI } from '../../services/api';
+import { complaintAPI, mastersAPI, SOCKET_URL } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
@@ -82,7 +82,7 @@ export default function ControlRoom() {
 
   // Socket for real-time updates
   useEffect(() => {
-    const socket = io('/', { transports: ['websocket', 'polling'] });
+    const socket = io(SOCKET_URL || '/', { transports: ['websocket', 'polling'] });
     socket.on('connect', () => {
       if (eventId) socket.emit('join_event', eventId);
     });

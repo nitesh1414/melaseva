@@ -15,6 +15,8 @@ module.exports = {
   SMS_API_KEY: process.env.SMS_API_KEY || '',
   MAP_PROVIDER: process.env.MAP_PROVIDER || 'osm', // 'osm' or 'mapbox'
   MAP_API_KEY: process.env.MAP_API_KEY || '',
-  CORS_ORIGIN: process.env.CORS_ORIGIN || '*',
+  CORS_ORIGIN: process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map(s => s.trim())
+    : '*',
   NODE_ENV: process.env.NODE_ENV || 'development',
 };
