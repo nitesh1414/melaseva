@@ -1,10 +1,13 @@
-import { useState, Fragment } from 'react';
+import { useState, Fragment, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { complaintAPI, mastersAPI, userAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { FiSearch, FiDownload, FiEye, FiUserPlus, FiCheck, FiX } from 'react-icons/fi';
+import { io } from 'socket.io-client';
+
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || '';
 
 export default function ComplaintList() {
   const user = useAuthStore((state) => state.user);
@@ -49,12 +52,32 @@ export default function ComplaintList() {
       toast.success('Complaint assigned');
       queryClient.invalidateQueries(['complaints', eventId]);
       setAssigningId(null);
-      setAssignUserId('');
+      setAssignData({ department: '', assignedTo: '', priority: 'MEDIUM', remarks: '' });
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || 'Failed to assign');
     },
   });
+
+  // Socket for real-time updates
+  useEffect(() => {
+    const socket = io(SOCKET_URL || '/', { transports: ['websocket', 'polling'] });
+    socket.on('connect', () => {
+      if (eventId) socket.emit('join_event', eventId);
+    });
+    socket.on('notification', (data) => {
+      // Show toast notification for new complaints
+      if (data.type === 'NEW_COMPLAINT') {
+        toast.success(`New Complaint: ${data.complaintNumber || 'Received'}`, {
+          duration: 5000,
+          icon: '🆕',
+        });
+      }
+      // Invalidate complaint queries to refresh the list
+      queryClient.invalidateQueries({ queryKey: ['complaints', eventId] });
+    });
+    return () => socket.disconnect();
+  }, [eventId, queryClient]);
 
   const handleAssign = (complaintId) => {
     if (!assignData.assignedTo) {

@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { complaintAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
+import toast from 'react-hot-toast';
+import { io } from 'socket.io-client';
 import {
   FiAlertCircle, FiCheckCircle, FiClock, FiTrendingUp,
   FiUsers, FiMapPin, FiActivity
@@ -12,11 +14,13 @@ import {
   PieChart, Pie, Cell, LineChart, Line, Legend
 } from 'recharts';
 
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || '';
 const COLORS = ['#3b82f6', '#f59e0b', '#ef4444', '#10b981', '#6366f1', '#8b5cf6', '#ec4899', '#14b8a6'];
 
 export default function Dashboard() {
   const user = useAuthStore((state) => state.user);
   const eventId = user?.event?._id || user?.event;
+  const queryClient = useQueryClient();
   const [dateRange, setDateRange] = useState('today');
 
   const getDateParams = (range) => {
@@ -46,6 +50,27 @@ export default function Dashboard() {
     queryFn: () => complaintAPI.dashboard(eventId, getDateParams(dateRange)).then(res => res.data.data),
     enabled: !!eventId,
   });
+
+  // Socket for real-time updates
+  useEffect(() => {
+    const socket = io(SOCKET_URL || '/', { transports: ['websocket', 'polling'] });
+    socket.on('connect', () => {
+      if (eventId) socket.emit('join_event', eventId);
+    });
+    socket.on('notification', (data) => {
+      // Show toast notification for new complaints
+      if (data.type === 'NEW_COMPLAINT') {
+        toast.success(`New Complaint: ${data.complaintNumber || 'Received'}`, {
+          duration: 5000,
+          icon: '🆕',
+        });
+      }
+      // Invalidate dashboard and complaint queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ['dashboard', eventId] });
+      queryClient.invalidateQueries({ queryKey: ['complaints', eventId] });
+    });
+    return () => socket.disconnect();
+  }, [eventId, queryClient]);
 
   const stats = statsData?.summary || {};
   const deptStats = statsData?.departmentStats || [];
