@@ -31,13 +31,7 @@ function QRMapPicker({ lat, lng, onLocationSelect, poleNumber }) {
   );
 }
 
-// Legacy placeholder — removed, replaced by QRMapPicker
-function _unused_MapClickHandler() {
-  // useMapEvents removed (Leaflet)
-    click(e) { onLocationSelect(e.latlng); },
-  });
-  return null;
-}
+
 
 export default function QRCodeManagement() {
   const user = useAuthStore((state) => state.user);
