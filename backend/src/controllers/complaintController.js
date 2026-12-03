@@ -162,6 +162,26 @@ exports.createComplaint = async (req, res) => {
       relatedComplaint: complaint._id,
     });
 
+    // Emit socket event for real-time updates
+    if (global.io) {
+      global.io.to(`event_${complaint.event}`).emit('complaintUpdated', {
+        type: 'COMPLAINT_CREATED',
+        complaint: {
+          _id: complaint._id,
+          complaintNumber: complaint.complaintNumber,
+          category: complaint.category,
+          status: complaint.status,
+          priority: complaint.priority,
+        },
+      });
+      global.io.to(`event_${complaint.event}`).emit('notification', {
+        type: 'NEW_COMPLAINT',
+        title: 'New Complaint Raised',
+        message: `Complaint ${complaintNumber} has been raised - ${category}`,
+        complaintId: complaint._id,
+      });
+    }
+
     res.status(201).json({
       success: true,
       message: 'Complaint registered successfully',

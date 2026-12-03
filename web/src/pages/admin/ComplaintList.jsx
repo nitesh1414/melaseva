@@ -14,7 +14,7 @@ export default function ComplaintList() {
     page: 1, limit: 20, status: '', department: '', search: '', priority: '',
   });
   const [assigningId, setAssigningId] = useState(null);
-  const [assignUserId, setAssignUserId] = useState('');
+  const [assignData, setAssignData] = useState({ department: '', assignedTo: '', priority: 'MEDIUM', remarks: '' });
 
   const { data, isLoading } = useQuery({
     queryKey: ['complaints', eventId, filters],
@@ -30,12 +30,14 @@ export default function ComplaintList() {
 
   // Fetch assignable staff
   const { data: staffUsers } = useQuery({
-    queryKey: ['staff-users-list', eventId],
+    queryKey: ['staff-users-list', eventId, assignData.department],
     queryFn: async () => {
-      const res = await userAPI.list({ event: eventId, limit: 200 });
+      const params = { event: eventId, limit: 200 };
+      if (assignData.department) params.department = assignData.department;
+      const res = await userAPI.list(params);
       const allUsers = res.data?.data || res.data?.users || [];
       return allUsers.filter(u =>
-        ['FIELD_STAFF', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN'].includes(u.role)
+        ['FIELD_STAFF', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN', 'FIELD_OFFICER', 'VERIFICATION_OFFICER'].includes(u.role)
       );
     },
     enabled: !!eventId,
@@ -55,16 +57,17 @@ export default function ComplaintList() {
   });
 
   const handleAssign = (complaintId) => {
-    if (!assignUserId) {
+    if (!assignData.assignedTo) {
       toast.error('Please select a staff member');
       return;
     }
-    const staffMember = staffUsers?.find(u => u._id === assignUserId);
+    const staffMember = staffUsers?.find(u => u._id === assignData.assignedTo);
     assignMutation.mutate({
       id: complaintId,
       data: {
-        assignedTo: assignUserId,
-        assignedRemarks: `Assigned to ${staffMember?.name || 'staff'}`,
+        assignedTo: assignData.assignedTo,
+        priority: assignData.priority,
+        assignedRemarks: assignData.remarks || `Assigned to ${staffMember?.name || 'staff'}`,
       },
     });
   };
@@ -205,10 +208,15 @@ export default function ComplaintList() {
                               onClick={() => {
                                 if (assigningId === c._id) {
                                   setAssigningId(null);
-                                  setAssignUserId('');
+                                  setAssignData({ department: '', assignedTo: '', priority: 'MEDIUM', remarks: '' });
                                 } else {
                                   setAssigningId(c._id);
-                                  setAssignUserId(c.assignedTo?._id || '');
+                                  setAssignData({ 
+                                    department: c.department?._id || '',
+                                    assignedTo: c.assignedTo?._id || '',
+                                    priority: c.priority || 'MEDIUM',
+                                    remarks: ''
+                                  });
                                 }
                               }}
                               className={`p-1 rounded ${assigningId === c._id ? 'bg-primary-100 text-primary-700' : 'text-amber-600 hover:bg-amber-50'}`}
@@ -225,14 +233,27 @@ export default function ComplaintList() {
                       <tr className="bg-amber-50 border-l-4 border-amber-400">
                         <td colSpan={8} className="px-4 py-3">
                           <div className="flex flex-wrap items-end gap-3">
-                            <div className="flex-1 min-w-[200px]">
-                              <label className="block text-xs font-medium text-gray-600 mb-1">Assign to Staff</label>
+                            <div className="min-w-[150px]">
+                              <label className="block text-xs font-medium text-gray-600 mb-1">Department</label>
                               <select
                                 className="input w-full text-sm"
-                                value={assignUserId}
-                                onChange={(e) => setAssignUserId(e.target.value)}
+                                value={assignData.department}
+                                onChange={(e) => setAssignData({ ...assignData, department: e.target.value, assignedTo: '' })}
                               >
-                                <option value="">-- Select Staff --</option>
+                                <option value="">All Depts</option>
+                                {(departments || []).map(d => (
+                                  <option key={d._id} value={d._id}>{d.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="flex-1 min-w-[200px]">
+                              <label className="block text-xs font-medium text-gray-600 mb-1">Assign to Officer *</label>
+                              <select
+                                className="input w-full text-sm"
+                                value={assignData.assignedTo}
+                                onChange={(e) => setAssignData({ ...assignData, assignedTo: e.target.value })}
+                              >
+                                <option value="">-- Select Officer --</option>
                                 {(staffUsers || []).map(u => (
                                   <option key={u._id} value={u._id}>
                                     {u.name} ({u.role?.replace(/_/g, ' ')}) {u.department?.name ? `- ${u.department.name}` : ''}
@@ -240,9 +261,32 @@ export default function ComplaintList() {
                                 ))}
                               </select>
                             </div>
+                            <div className="min-w-[120px]">
+                              <label className="block text-xs font-medium text-gray-600 mb-1">Priority</label>
+                              <select
+                                className="input w-full text-sm"
+                                value={assignData.priority}
+                                onChange={(e) => setAssignData({ ...assignData, priority: e.target.value })}
+                              >
+                                <option value="CRITICAL">Critical</option>
+                                <option value="HIGH">High</option>
+                                <option value="MEDIUM">Medium</option>
+                                <option value="LOW">Low</option>
+                              </select>
+                            </div>
+                            <div className="flex-1 min-w-[180px]">
+                              <label className="block text-xs font-medium text-gray-600 mb-1">Remarks</label>
+                              <input
+                                type="text"
+                                className="input w-full text-sm"
+                                value={assignData.remarks}
+                                onChange={(e) => setAssignData({ ...assignData, remarks: e.target.value })}
+                                placeholder="Optional remarks..."
+                              />
+                            </div>
                             <button
                               onClick={() => handleAssign(c._id)}
-                              disabled={!assignUserId || assignMutation.isPending}
+                              disabled={!assignData.assignedTo || assignMutation.isPending}
                               className="btn-primary text-sm flex items-center disabled:opacity-50"
                             >
                               {assignMutation.isPending ? (
@@ -252,7 +296,7 @@ export default function ComplaintList() {
                               )}
                             </button>
                             <button
-                              onClick={() => { setAssigningId(null); setAssignUserId(''); }}
+                              onClick={() => { setAssigningId(null); setAssignData({ department: '', assignedTo: '', priority: 'MEDIUM', remarks: '' }); }}
                               className="btn-secondary text-sm flex items-center"
                             >
                               <FiX className="mr-1" size={14} /> Cancel

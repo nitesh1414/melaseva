@@ -63,7 +63,7 @@ export default function ControlRoom() {
   const queryClient = useQueryClient();
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [assignModal, setAssignModal] = useState(false);
-  const [assignData, setAssignData] = useState({ assignedTo: '', priority: 'MEDIUM', remarks: '' });
+  const [assignData, setAssignData] = useState({ department: '', assignedTo: '', priority: 'MEDIUM', remarks: '' });
   const [filter, setFilter] = useState({ status: '', department: '' });
 
   // Fetch complaints
@@ -89,10 +89,16 @@ export default function ControlRoom() {
 
   // Fetch users for assignment
   const { data: usersData } = useQuery({
-    queryKey: ['officers', eventId],
-    queryFn: () => complaintAPI.list({ event: eventId, limit: 1 }).then(() => 
-      mastersAPI.listDepartments({ event: eventId }).then(res => res.data.data)
-    ),
+    queryKey: ['officers', eventId, assignData.department],
+    queryFn: async () => {
+      const params = { event: eventId, limit: 200 };
+      if (assignData.department) params.department = assignData.department;
+      const res = await userAPI.list(params);
+      const allUsers = res.data?.data || res.data?.users || [];
+      return allUsers.filter(u =>
+        ['FIELD_STAFF', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN', 'FIELD_OFFICER', 'VERIFICATION_OFFICER'].includes(u.role)
+      );
+    },
     enabled: !!eventId,
   });
 
@@ -120,7 +126,14 @@ export default function ControlRoom() {
     socket.on('connect', () => {
       if (eventId) socket.emit('join_event', eventId);
     });
-    socket.on('notification', () => {
+    socket.on('notification', (data) => {
+      // Show toast notification for new complaints
+      if (data.type === 'NEW_COMPLAINT') {
+        toast.success(`New Complaint: ${data.complaintNumber || 'Received'}`, {
+          duration: 5000,
+          icon: '🆕',
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['crStats', eventId] });
       queryClient.invalidateQueries({ queryKey: ['complaintMap', eventId] });
       // Invalidate all complaint queries for this event
@@ -347,15 +360,31 @@ export default function ControlRoom() {
             
             <div className="space-y-4">
               <div>
-                <label className="label">Department</label>
+                <label className="label">Department (optional filter)</label>
                 <select
                   className="input"
                   value={assignData.department}
-                  onChange={(e) => setAssignData({ ...assignData, department: e.target.value })}
+                  onChange={(e) => setAssignData({ ...assignData, department: e.target.value, assignedTo: '' })}
                 >
-                  <option value="">Select Department</option>
+                  <option value="">All Departments</option>
                   {(deptsData || []).map(d => (
                     <option key={d._id} value={d._id}>{d.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Assign to Officer *</label>
+                <select
+                  className="input"
+                  value={assignData.assignedTo}
+                  onChange={(e) => setAssignData({ ...assignData, assignedTo: e.target.value })}
+                  required
+                >
+                  <option value="">-- Select Officer --</option>
+                  {(usersData || []).map(u => (
+                    <option key={u._id} value={u._id}>
+                      {u.name} ({u.role?.replace(/_/g, ' ')}) {u.department?.name ? `- ${u.department.name}` : ''}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -379,6 +408,7 @@ export default function ControlRoom() {
                   rows={3}
                   value={assignData.remarks}
                   onChange={(e) => setAssignData({ ...assignData, remarks: e.target.value })}
+                  placeholder="Optional remarks for assignment..."
                 />
               </div>
             </div>
@@ -388,8 +418,18 @@ export default function ControlRoom() {
                 Cancel
               </button>
               <button
-                onClick={() => assignMutation.mutate(assignData)}
-                disabled={assignMutation.isLoading}
+                onClick={() => {
+                  if (!assignData.assignedTo) {
+                    toast.error('Please select an officer');
+                    return;
+                  }
+                  assignMutation.mutate({
+                    assignedTo: assignData.assignedTo,
+                    priority: assignData.priority,
+                    assignedRemarks: assignData.remarks || `Assigned to officer`,
+                  });
+                }}
+                disabled={assignMutation.isLoading || !assignData.assignedTo}
                 className="btn-primary"
               >
                 {assignMutation.isLoading ? 'Assigning...' : 'Assign'}
