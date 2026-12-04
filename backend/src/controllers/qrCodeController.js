@@ -1,8 +1,29 @@
 const QRCodeModel = require('../models/QRCode');
 const Asset = require('../models/Asset');
 const { AuditLog } = require('../models/Masters');
-const { syncAssetQRs } = require('../utils/qrHelper');
+const { syncAssetQRs, getQRHealth, recordQRError } = require('../utils/qrHelper');
 const logger = require('../utils/logger');
+
+// GET /api/qr-codes/health — diagnostics + on-demand repair.
+// Shows whether every active asset has a live QR, the last sync result and
+// the last QR generation error (e.g. a DB index or permission problem), so
+// "QR generated but not listed" can be diagnosed instead of guessed at.
+exports.getQRCodeHealth = async (req, res) => {
+  try {
+    let sync = null;
+    let syncError = null;
+    try {
+      sync = await syncAssetQRs(req.user?._id);
+    } catch (err) {
+      syncError = err.message;
+    }
+    const health = await getQRHealth();
+    res.json({ success: true, data: { ...health, sync, syncError } });
+  } catch (error) {
+    logger.error('QR health check error:', error);
+    res.status(500).json({ success: false, message: 'Failed to check QR health' });
+  }
+};
 
 // PUT /api/qr-codes/:id
 // Update QR code — add GPS, road, sector, zone etc after generation
@@ -80,7 +101,7 @@ exports.getQRCodes = async (req, res) => {
     try {
       await syncAssetQRs(req.user?._id);
     } catch (syncError) {
-      logger.error('QR sync before list failed:', syncError);
+      recordQRError('sync before QR list', syncError);
     }
 
     const { event, status, bindingStatus, page = 1, limit = 50, search } = req.query;

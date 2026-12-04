@@ -58,8 +58,10 @@ export default function AssetList() {
         // Show the QR immediately so it can be printed & pasted on the asset
         if (res.data?.data) setQrAsset(res.data.data);
       } else {
-        // QR generation failed server-side — never show a QR that isn't registered
-        toast.error(res.data?.message || 'Asset created, but its QR code could not be generated yet — open QR Code Management and it will be created automatically.');
+        // QR generation failed server-side — never show a QR that isn't registered.
+        // Surface the real reason (DB index, permissions, ...) so it's diagnosable.
+        const reason = res.data?.qrError ? ` (${res.data.qrError})` : '';
+        toast.error((res.data?.message || 'Asset created, but its QR code could not be generated yet — open QR Code Management and it will be created automatically.') + reason, { duration: 8000 });
       }
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to create asset'),
@@ -69,7 +71,8 @@ export default function AssetList() {
     mutationFn: ({ id, data }) => assetAPI.update(id, data),
     onSuccess: (res) => {
       if (res.data?.qrWarning) {
-        toast.error(res.data.message);
+        const reason = res.data?.qrError ? ` (${res.data.qrError})` : '';
+        toast.error(res.data.message + reason, { duration: 8000 });
       } else {
         toast.success('Asset updated successfully');
       }
@@ -411,7 +414,7 @@ export default function AssetList() {
                 disabled={createMutation.isPending || updateMutation.isPending || !formData.assetType}
                 className="btn-primary disabled:opacity-50"
               >
-                {(createMutation.isPending || updateMutation.isPending) ? 'Saving...' : (editingAsset ? 'Update Asset' : 'Create & Generate QR')}
+                {(createMutation.isPending || updateMutation.isPending) ? 'Saving...' : (editingAsset ? 'Update Asset' : 'Create Asset')}
               </button>
             </div>
           </div>

@@ -5,6 +5,7 @@ const { authorize } = require('../middleware/authorization');
 const {
   updateQRCode, markInstalled,
   getQRCodes, getQRCode, getQRCodesForMap, getAssetByQRCode, deleteQRCode,
+  getQRCodeHealth,
 } = require('../controllers/qrCodeController');
 
 // QR codes are generated automatically when an asset is created and are
@@ -12,6 +13,9 @@ const {
 
 // Public route - QR scan (no auth needed)
 router.get('/scan/:code', getAssetByQRCode);
+
+// Diagnostics + on-demand repair (admin) — must precede '/:id'
+router.get('/health', authenticate, authorize('qr:manage', 'asset:manage'), getQRCodeHealth);
 
 // Read routes — any authenticated staff user
 router.get('/map/:eventId', authenticate, getQRCodesForMap);

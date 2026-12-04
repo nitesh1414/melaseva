@@ -132,6 +132,8 @@ export const qrCodeAPI = {
   scan: (code) => api.get(`/qr-codes/scan/${code}`),
   map: (eventId, params) => api.get(`/qr-codes/map/${eventId}`, { params }),
   delete: (id) => api.delete(`/qr-codes/${id}`),
+  // Diagnostics + on-demand self-heal (counts, last sync, last error)
+  health: () => api.get('/qr-codes/health'),
 };
 
 // Masters API

@@ -1,5 +1,15 @@
+const path = require('path');
 const dotenv = require('dotenv');
 dotenv.config();
+
+// Resolve uploads against the backend root (not process.cwd()) so QR PNGs
+// always land in the same /uploads directory the server actually serves,
+// regardless of where the process was started from.
+const backendRoot = path.join(__dirname, '..', '..');
+const uploadDirEnv = process.env.UPLOAD_DIR || './uploads';
+const UPLOAD_DIR = path.isAbsolute(uploadDirEnv)
+  ? uploadDirEnv
+  : path.join(backendRoot, uploadDirEnv);
 
 module.exports = {
   PORT: process.env.PORT || 5000,
@@ -9,7 +19,7 @@ module.exports = {
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '24h',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   STORAGE_PROVIDER: process.env.STORAGE_PROVIDER || 'local', // 'local' or 's3'
-  UPLOAD_DIR: process.env.UPLOAD_DIR || './uploads',
+  UPLOAD_DIR,
   MAX_FILE_SIZE: parseInt(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024, // 10MB
   SMS_API_URL: process.env.SMS_API_URL || '',
   SMS_API_KEY: process.env.SMS_API_KEY || '',

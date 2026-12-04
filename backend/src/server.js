@@ -96,6 +96,13 @@ app.use('/uploads', express.static(uploadsDir));
   }
 });
 
+// API responses must never be cached (browser or proxy) — a stale asset / QR
+// list is exactly what makes a freshly generated QR look "not listed".
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store, max-age=0');
+  next();
+});
+
 // API Routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/complaints', require('./routes/complaintRoutes'));

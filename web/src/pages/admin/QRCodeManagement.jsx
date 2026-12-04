@@ -28,6 +28,17 @@ export default function QRCodeManagement() {
     queryFn: () => qrCodeAPI.list({ event: eventId, ...filters }).then(res => res.data),
   });
 
+  // Diagnostics: runs the same self-heal and reports counts + the last error.
+  // A warning banner is shown ONLY when something is actually wrong, so a
+  // broken environment (e.g. a DB index rejecting QR inserts) is visible
+  // instead of silently showing an empty list.
+  const { data: health } = useQuery({
+    queryKey: ['qrHealth'],
+    queryFn: () => qrCodeAPI.health().then(res => res.data.data),
+    staleTime: 15000,
+  });
+  const qrProblem = health && (health.assetsMissingLink > 0 || health.lastError || health.syncError);
+
   const deleteMutation = useMutation({
     mutationFn: (id) => qrCodeAPI.delete(id),
     onSuccess: () => {
@@ -191,6 +202,24 @@ export default function QRCodeManagement() {
           in the Assets page — then print its label from there or from this list.
         </p>
       </div>
+
+      {qrProblem && (
+        <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-lg p-3">
+          <FiInfo className="text-amber-500 mt-0.5 flex-shrink-0" size={18} />
+          <div className="text-sm text-amber-800">
+            <p className="font-semibold">QR self-check found a problem</p>
+            {health.assetsMissingLink > 0 && (
+              <p>{health.assetsMissingLink} asset(s) have no QR link yet — they are repaired automatically on each visit to this page.</p>
+            )}
+            {(health.lastError || health.syncError) && (
+              <p className="mt-1">
+                Last error: <span className="font-mono text-xs">{health.syncError || `${health.lastError.context}: ${health.lastError.message}`}</span>
+              </p>
+            )}
+            <p className="mt-1 text-xs text-amber-700">If this persists, check the backend logs and that the server is running the latest code (restart it after pulling).</p>
+          </div>
+        </div>
+      )}
 
       <DataTable
         columns={columns}

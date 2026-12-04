@@ -7,12 +7,33 @@ const Event = require('../models/Event');
 const config = require('../config');
 const logger = require('./logger');
 
+// Last QR generation failure, surfaced by GET /api/qr-codes/health so a
+// broken environment (DB index, permissions, ...) is diagnosable instead of
+// silently producing assets with "No QR".
+let lastQRError = null;
+function recordQRError(context, err) {
+  lastQRError = {
+    context,
+    message: err?.message || String(err),
+    code: err?.code || err?.codeName || undefined,
+    at: new Date().toISOString(),
+  };
+  logger.error(`QR generation failed (${context}):`, err);
+}
+
 /**
  * Generate (or reuse) the QR code for an asset.
  *
- * - Writes a printable PNG to /uploads/qr-codes/<code>.png
- * - Upserts the QRCode document (never duplicates on asset update)
- * - Links asset.qrCode { id, code, url }
+ * Order matters for robustness:
+ *   1. Upsert the QRCode document — THIS is what makes the QR appear in
+ *      QR Code Management, so it must happen first and must not depend on
+ *      the filesystem.
+ *   2. Link asset.qrCode { id, code, url } with a surgical $set (no full
+ *      document re-validation, so an unrelated invalid field can never
+ *      leave the asset showing "No QR").
+ *   3. Write the printable PNG best-effort — the web UI renders QRs
+ *      client-side, so a file-write failure (read-only disk, bad
+ *      UPLOAD_DIR, ...) must never prevent the QR from being listed.
  *
  * The QR payload is JSON so the mobile scanner can read it offline:
  *   { code, assetId, id, type: 'ASSET', url }
@@ -31,34 +52,14 @@ async function ensureAssetQR(asset, eventDoc, userId) {
     return null;
   }
 
-  // 1. QR image file (idempotent — overwrite with latest payload)
-  const qrDir = path.join(config.UPLOAD_DIR, 'qr-codes');
-  if (!fs.existsSync(qrDir)) {
-    fs.mkdirSync(qrDir, { recursive: true });
-  }
-  const imagePath = path.join(qrDir, `${code}.png`);
-  const qrPayload = {
-    code,
-    assetId: asset.assetId,
-    id: asset._id.toString(),
-    type: 'ASSET',
-    url,
-  };
-  await QRCodeLib.toFile(imagePath, JSON.stringify(qrPayload), {
-    width: 300,
-    margin: 2,
-    errorCorrectionLevel: 'M',
-    color: { dark: '#000000', light: '#ffffff' },
-  });
-
-  // 2. Upsert QR document — bound to this asset
+  // 1. Upsert QR document — bound to this asset (source of truth for the list)
   const qrDoc = await QRCodeModel.findOneAndUpdate(
     { code },
     {
       $set: {
         code,
         asset: asset._id,
-        event: asset.event._id || asset.event,
+        event: asset.event?._id || asset.event,
         poleNumber: asset.poleNumber || asset.assetNumber || asset.assetId,
         url,
         qrImage: `/uploads/qr-codes/${code}.png`,
@@ -79,9 +80,35 @@ async function ensureAssetQR(asset, eventDoc, userId) {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
-  // 3. Link back on the asset
-  asset.qrCode = { id: qrDoc._id, code: qrDoc.code, url };
-  await asset.save();
+  // 2. Link back on the asset — targeted $set, and keep the in-memory doc in
+  //    sync so the API response carries the link too.
+  const link = { id: qrDoc._id, code: qrDoc.code, url };
+  await Asset.findByIdAndUpdate(asset._id, { $set: { qrCode: link } });
+  asset.qrCode = link;
+
+  // 3. Printable PNG — best-effort, never fatal
+  try {
+    const qrDir = path.join(config.UPLOAD_DIR, 'qr-codes');
+    if (!fs.existsSync(qrDir)) {
+      fs.mkdirSync(qrDir, { recursive: true });
+    }
+    const imagePath = path.join(qrDir, `${code}.png`);
+    const qrPayload = {
+      code,
+      assetId: asset.assetId,
+      id: asset._id.toString(),
+      type: 'ASSET',
+      url,
+    };
+    await QRCodeLib.toFile(imagePath, JSON.stringify(qrPayload), {
+      width: 300,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#000000', light: '#ffffff' },
+    });
+  } catch (fileError) {
+    logger.warn(`QR PNG write failed for ${code} (QR is still registered and listed): ${fileError.message}`);
+  }
 
   logger.info(`QR ${code} ensured for asset ${asset.assetId}`);
   return qrDoc;
@@ -162,7 +189,7 @@ async function doSyncAssetQRs(userId) {
         await ensureAssetQR(fullAsset, eventDoc, userId || null);
         created += 1;
       } catch (err) {
-        logger.error(`QR backfill failed for asset ${asset.assetId}:`, err);
+        recordQRError(`backfill ${asset.assetId}`, err);
       }
       continue;
     }
@@ -176,7 +203,7 @@ async function doSyncAssetQRs(userId) {
         });
         repaired += 1;
       } catch (err) {
-        logger.error(`QR link repair failed for asset ${asset.assetId}:`, err);
+        recordQRError(`link repair ${asset.assetId}`, err);
       }
     }
   }
@@ -200,11 +227,52 @@ async function doSyncAssetQRs(userId) {
   return { created, repaired, orphansRemoved };
 }
 
+let lastSync = null;
+
 function syncAssetQRs(userId = null) {
   // Share one run across concurrent readers (list endpoints, startup, seed)
   if (syncInFlight) return syncInFlight;
-  syncInFlight = doSyncAssetQRs(userId).finally(() => { syncInFlight = null; });
+  syncInFlight = doSyncAssetQRs(userId)
+    .then((result) => {
+      lastSync = { ...result, at: new Date().toISOString() };
+      return result;
+    })
+    .catch((err) => {
+      recordQRError('sync', err);
+      throw err;
+    })
+    .finally(() => { syncInFlight = null; });
   return syncInFlight;
 }
 
-module.exports = { ensureAssetQR, syncAssetQRs };
+/**
+ * Diagnostics for QR Code Management: counts + last sync + last error.
+ * Used by GET /api/qr-codes/health so a broken environment is visible
+ * (e.g. a legacy unique DB index rejecting every QR insert) instead of
+ * silently showing "No QR".
+ */
+async function getQRHealth() {
+  const [activeAssets, liveQRs, assetsMissingLink, tombstones] = await Promise.all([
+    Asset.countDocuments({ isDeleted: false }),
+    QRCodeModel.countDocuments({ isDeleted: false }),
+    Asset.countDocuments({
+      isDeleted: false,
+      $or: [
+        { 'qrCode.code': { $exists: false } },
+        { 'qrCode.code': null },
+        { 'qrCode.code': '' },
+      ],
+    }),
+    QRCodeModel.countDocuments({ isDeleted: true }),
+  ]);
+  return {
+    activeAssets,
+    liveQRs,
+    assetsMissingLink,
+    deletedQRTombstones: tombstones,
+    lastSync,
+    lastError: lastQRError,
+  };
+}
+
+module.exports = { ensureAssetQR, syncAssetQRs, getQRHealth, recordQRError };
