@@ -85,9 +85,27 @@ export default function QRCodeManagement() {
 
   const columns = [
     {
+      header: 'QR',
+      sortable: false,
+      filterable: false,
+      cell: (row) => (
+        <button
+          onClick={() => setViewQR(row)}
+          className="block bg-white p-1 border border-gray-200 rounded hover:border-primary-400 hover:shadow-sm transition"
+          title="View / print this QR"
+        >
+          <QRCodeCanvas value={qrPayloadFor(row)} size={56} level="M" />
+        </button>
+      ),
+    },
+    {
       header: 'QR Code',
       accessorKey: 'code',
-      cell: (row) => <span className="font-mono text-xs font-semibold text-primary-700">{row.code}</span>,
+      cell: (row) => (
+        <button onClick={() => setViewQR(row)} className="font-mono text-xs font-semibold text-primary-700 hover:underline text-left">
+          {row.code}
+        </button>
+      ),
     },
     {
       header: 'Bound Asset',

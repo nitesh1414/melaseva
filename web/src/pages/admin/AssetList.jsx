@@ -52,6 +52,8 @@ export default function AssetList() {
       toast.success('Asset created — QR code generated');
       closeModal();
       queryClient.invalidateQueries(['assets', eventId]);
+      // The new QR must also appear in QR Code Management right away
+      queryClient.invalidateQueries(['qrCodes']);
       // Show the QR immediately so it can be printed & pasted on the asset
       if (res.data?.data) setQrAsset(res.data.data);
     },
@@ -64,6 +66,7 @@ export default function AssetList() {
       toast.success('Asset updated successfully');
       closeModal();
       queryClient.invalidateQueries(['assets', eventId]);
+      queryClient.invalidateQueries(['qrCodes']);
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to update asset'),
   });
@@ -73,6 +76,8 @@ export default function AssetList() {
     onSuccess: () => {
       toast.success('Asset deleted');
       queryClient.invalidateQueries(['assets', eventId]);
+      // Deleting an asset auto-deletes its QR — refresh QR Code Management too
+      queryClient.invalidateQueries(['qrCodes']);
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to delete asset'),
   });
