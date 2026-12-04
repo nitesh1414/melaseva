@@ -15,6 +15,7 @@ export const UI_LABELS = {
   users: 'Users',
   departments: 'Departments',
   events: 'Events',
+  masters: 'Master Data',
   qrCodes: 'QR Codes',
   reports: 'Reports',
   

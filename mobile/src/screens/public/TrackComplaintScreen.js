@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
 
 const statusColors = {
   NEW: '#3b82f6', RECEIVED: '#8b5cf6', VERIFICATION: '#06b6d4',
@@ -15,14 +16,17 @@ const statusColors = {
 const statusSteps = ['NEW', 'RECEIVED', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 
 export default function TrackComplaintScreen() {
+  const { t } = useLanguage();
   const [trackingId, setTrackingId] = useState('');
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
 
+  const statusLabel = (s) => t(`status_${s}`) !== `status_${s}` ? t(`status_${s}`) : (s || '').replace(/_/g, ' ');
+
   const handleTrack = async () => {
     if (!trackingId.trim()) {
-      Alert.alert('Error', 'Please enter complaint ID');
+      Alert.alert(t('error'), t('enterComplaintIdError'));
       return;
     }
 
@@ -38,7 +42,7 @@ export default function TrackComplaintScreen() {
     } catch (error) {
       setComplaint(null);
       if (error.response?.status !== 404) {
-        Alert.alert('Error', 'Failed to fetch complaint status');
+        Alert.alert(t('error'), t('failedFetchStatus'));
       }
     } finally {
       setLoading(false);
@@ -53,14 +57,14 @@ export default function TrackComplaintScreen() {
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.searchSection}>
-        <Text style={styles.searchTitle}>Track Your Complaint</Text>
-        <Text style={styles.searchDesc}>Enter your complaint ID to check its current status</Text>
-        
+        <Text style={styles.searchTitle}>{t('trackYourComplaint')}</Text>
+        <Text style={styles.searchDesc}>{t('enterComplaintIdDesc')}</Text>
+
         <View style={styles.searchBox}>
           <Ionicons name="search" size={20} color="#64748b" style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Enter Complaint ID (e.g., CMP-001)"
+            placeholder={t('enterComplaintId')}
             value={trackingId}
             onChangeText={setTrackingId}
             autoCapitalize="characters"
@@ -76,7 +80,7 @@ export default function TrackComplaintScreen() {
           {loading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.trackBtnText}>Track Complaint</Text>
+            <Text style={styles.trackBtnText}>{t('trackComplaint')}</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -84,10 +88,8 @@ export default function TrackComplaintScreen() {
       {searched && !loading && !complaint && (
         <View style={styles.notFound}>
           <Ionicons name="alert-circle-outline" size={48} color="#f59e0b" />
-          <Text style={styles.notFoundTitle}>Complaint Not Found</Text>
-          <Text style={styles.notFoundText}>
-            No complaint found with ID "{trackingId}". Please check the ID and try again.
-          </Text>
+          <Text style={styles.notFoundTitle}>{t('complaintNotFound')}</Text>
+          <Text style={styles.notFoundText}>{t('complaintNotFoundMsg')}</Text>
         </View>
       )}
 
@@ -97,7 +99,7 @@ export default function TrackComplaintScreen() {
           <View style={styles.resultHeader}>
             <Text style={styles.resultId}>#{complaint.complaintId}</Text>
             <View style={[styles.statusBadge, { backgroundColor: statusColors[complaint.status] || '#6b7280' }]}>
-              <Text style={styles.statusText}>{complaint.status}</Text>
+              <Text style={styles.statusText}>{statusLabel(complaint.status)}</Text>
             </View>
           </View>
 
@@ -106,13 +108,13 @@ export default function TrackComplaintScreen() {
             <Text style={styles.infoCategory}>{complaint.category}</Text>
             <Text style={styles.infoDesc}>{complaint.description}</Text>
             <Text style={styles.infoDate}>
-              Registered: {new Date(complaint.createdAt).toLocaleDateString()} {new Date(complaint.createdAt).toLocaleTimeString()}
+              {t('registered')}: {new Date(complaint.createdAt).toLocaleDateString()} {new Date(complaint.createdAt).toLocaleTimeString()}
             </Text>
           </View>
 
           {/* Progress Tracker */}
           <View style={styles.progressSection}>
-            <Text style={styles.progressTitle}>Status Progress</Text>
+            <Text style={styles.progressTitle}>{t('statusProgress')}</Text>
             {statusSteps.map((step, index) => {
               const isActive = index <= getProgressIndex();
               const isCurrent = index === getProgressIndex();
@@ -120,9 +122,9 @@ export default function TrackComplaintScreen() {
                 <View key={step} style={styles.progressStep}>
                   <View style={[styles.progressDot, isActive && styles.progressDotActive, isCurrent && styles.progressDotCurrent]} />
                   <View style={styles.progressContent}>
-                    <Text style={[styles.progressLabel, isActive && styles.progressLabelActive]}>{step.replace('_', ' ')}</Text>
+                    <Text style={[styles.progressLabel, isActive && styles.progressLabelActive]}>{statusLabel(step)}</Text>
                     {isCurrent && (
-                      <Text style={styles.progressCurrent}>← Current</Text>
+                      <Text style={styles.progressCurrent}>← {t('current')}</Text>
                     )}
                   </View>
                   {index < statusSteps.length - 1 && (
@@ -136,11 +138,11 @@ export default function TrackComplaintScreen() {
           {/* Resolution notes */}
           {complaint.resolutionNotes && (
             <View style={styles.infoCard}>
-              <Text style={styles.infoCardTitle}>Resolution Notes</Text>
+              <Text style={styles.infoCardTitle}>{t('resolutionNotes')}</Text>
               <Text style={styles.resolutionText}>{complaint.resolutionNotes}</Text>
               {complaint.resolvedAt && (
                 <Text style={styles.resolvedDate}>
-                  Resolved: {new Date(complaint.resolvedAt).toLocaleDateString()}
+                  {t('resolved')}: {new Date(complaint.resolvedAt).toLocaleDateString()}
                 </Text>
               )}
             </View>

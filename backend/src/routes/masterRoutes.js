@@ -124,10 +124,54 @@ router.get('/departments', authenticate, async (req, res) => {
 
 router.put('/departments/:id', authenticate, authorize('department:manage'), async (req, res) => {
   try {
-    const dept = await Department.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const allowed = ['name', 'code', 'description', 'contactPerson', 'status', 'defaultSLA', 'escalationOfficer'];
+    const update = {};
+    allowed.forEach(f => { if (req.body[f] !== undefined) update[f] = req.body[f]; });
+    const dept = await Department.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+    if (!dept) return res.status(404).json({ success: false, message: 'Department not found' });
     res.json({ success: true, data: dept });
   } catch (error) {
+    logger.error('Update department error:', error);
     res.status(500).json({ success: false, message: 'Failed to update department' });
+  }
+});
+
+// Delete (soft) department — blocked while users/categories still reference it
+router.delete('/departments/:id', authenticate, authorize('department:manage'), async (req, res) => {
+  try {
+    const dept = await Department.findById(req.params.id);
+    if (!dept || dept.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Department not found' });
+    }
+
+    const User = require('../models/User');
+    const [userCount, catCount] = await Promise.all([
+      User.countDocuments({ department: dept._id, isDeleted: false }),
+      ComplaintCategory.countDocuments({ department: dept._id, isDeleted: false }),
+    ]);
+    if (userCount > 0 || catCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot delete: ${userCount} user(s) and ${catCount} category(s) are linked to this department. Remove or reassign them first, or set the department to INACTIVE.`,
+      });
+    }
+
+    dept.isDeleted = true;
+    dept.status = 'INACTIVE';
+    dept.updatedBy = req.user._id;
+    await dept.save();
+
+    await AuditLog.create({
+      user: req.user._id, action: 'DELETE', module: 'DEPARTMENT',
+      recordId: dept._id, recordModel: 'Department',
+      description: `Department ${dept.name} deleted`,
+      event: dept.event, ipAddress: req.ip,
+    });
+
+    res.json({ success: true, message: 'Department deleted' });
+  } catch (error) {
+    logger.error('Delete department error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete department' });
   }
 });
 
@@ -405,6 +449,191 @@ router.put('/settings', authenticate, authorize('event:manage'), async (req, res
     res.json({ success: true, message: 'Settings updated' });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to update settings' });
+  }
+});
+
+// === ZONE / SECTOR / ROAD — UPDATE & DELETE ===
+const zoneSectorRoadHandlers = [
+  { path: 'zones', Model: Zone, module: 'ZONE', fields: ['name', 'code', 'description', 'isActive', 'status'] },
+  { path: 'sectors', Model: Sector, module: 'SECTOR', fields: ['name', 'code', 'zone', 'description', 'isActive', 'status'] },
+  { path: 'roads', Model: Road, module: 'ROAD', fields: ['name', 'code', 'sector', 'description', 'isActive', 'status'] },
+];
+
+zoneSectorRoadHandlers.forEach(({ path, Model, module, fields }) => {
+  router.put(`/${path}/:id`, authenticate, authorize('event:manage'), async (req, res) => {
+    try {
+      const doc = await Model.findById(req.params.id);
+      if (!doc || doc.isDeleted) return res.status(404).json({ success: false, message: `${module} not found` });
+      fields.forEach(f => { if (req.body[f] !== undefined) doc[f] = req.body[f]; });
+      doc.updatedBy = req.user._id;
+      await doc.save();
+      res.json({ success: true, data: doc });
+    } catch (error) {
+      logger.error(`Update ${module} error:`, error);
+      res.status(500).json({ success: false, message: `Failed to update ${module.toLowerCase()}` });
+    }
+  });
+
+  router.delete(`/${path}/:id`, authenticate, authorize('event:manage'), async (req, res) => {
+    try {
+      const doc = await Model.findById(req.params.id);
+      if (!doc || doc.isDeleted) return res.status(404).json({ success: false, message: `${module} not found` });
+      doc.isDeleted = true;
+      doc.updatedBy = req.user._id;
+      await doc.save();
+      await AuditLog.create({
+        user: req.user._id, action: 'DELETE', module,
+        recordId: doc._id, recordModel: module,
+        description: `${module} ${doc.name} deleted`,
+        event: doc.event, ipAddress: req.ip,
+      });
+      res.json({ success: true, message: `${module.charAt(0) + module.slice(1).toLowerCase()} deleted` });
+    } catch (error) {
+      logger.error(`Delete ${module} error:`, error);
+      res.status(500).json({ success: false, message: `Failed to delete ${module.toLowerCase()}` });
+    }
+  });
+});
+
+// ==========================================
+// GENERIC MASTER ENTRIES (all select options)
+// ASSET_TYPE / FACILITY_TYPE / AMENITY / ASSET_CATEGORY
+// ==========================================
+const MasterEntry = require('../models/MasterEntry');
+const { MASTER_TYPES } = require('../models/MasterEntry');
+const { ASSET_TYPES, FACILITY_TYPES } = require('../../../shared/constants');
+
+// Seed global defaults on first use so dropdowns are never empty
+const GLOBAL_DEFAULTS = {
+  ASSET_TYPE: ASSET_TYPES,
+  FACILITY_TYPE: FACILITY_TYPES,
+  AMENITY: ['Wheelchair Access', 'Drinking Water', 'First Aid', 'CCTV', 'Lighting', 'Security Guard'],
+  ASSET_CATEGORY: ['Electrical', 'Water Supply', 'Sanitation', 'Safety & Security', 'Infrastructure', 'Other'],
+};
+
+async function seedDefaultsForType(type) {
+  const count = await MasterEntry.countDocuments({ type, event: null, isDeleted: false });
+  if (count > 0) return;
+  const defaults = GLOBAL_DEFAULTS[type] || [];
+  if (!defaults.length) return;
+  await MasterEntry.insertMany(defaults.map((name, i) => ({
+    type,
+    name: String(name).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+    code: String(name).toUpperCase().replace(/\s+/g, '_'),
+    event: null,
+    sortOrder: i,
+    isActive: true,
+  })));
+}
+
+// Public: list active master entries (used by mobile app & public forms)
+router.get('/public/entries', async (req, res) => {
+  try {
+    const { type, event } = req.query;
+    if (!type || !MASTER_TYPES.includes(type)) {
+      return res.status(400).json({ success: false, message: `type must be one of: ${MASTER_TYPES.join(', ')}` });
+    }
+    await seedDefaultsForType(type);
+    const scope = event ? [{ event: null }, { event }] : [{ event: null }];
+    const entries = await MasterEntry.find({ type, isDeleted: false, isActive: true, $or: scope })
+      .select('name nameHi code type event sortOrder')
+      .sort('sortOrder name');
+    res.json({ success: true, data: entries });
+  } catch (error) {
+    logger.error('Public master entries error:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch master entries' });
+  }
+});
+
+// Admin: list entries (includes inactive)
+router.get('/entries', authenticate, async (req, res) => {
+  try {
+    const { type, event, includeInactive } = req.query;
+    if (!type || !MASTER_TYPES.includes(type)) {
+      return res.status(400).json({ success: false, message: `type must be one of: ${MASTER_TYPES.join(', ')}` });
+    }
+    await seedDefaultsForType(type);
+    const query = { type, isDeleted: false };
+    const scope = event ? [{ event: null }, { event }] : [{ event: null }];
+    query.$or = scope;
+    if (!includeInactive) query.isActive = true;
+    const entries = await MasterEntry.find(query).sort('sortOrder name');
+    res.json({ success: true, data: entries, types: MASTER_TYPES });
+  } catch (error) {
+    logger.error('List master entries error:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch master entries' });
+  }
+});
+
+router.post('/entries', authenticate, authorize('master:manage'), async (req, res) => {
+  try {
+    const { type, name, nameHi, code, event, description, sortOrder, isActive } = req.body;
+    if (!type || !MASTER_TYPES.includes(type) || !name?.trim()) {
+      return res.status(400).json({ success: false, message: 'Valid type and name are required' });
+    }
+    const scopeEvent = event || null;
+    const dup = await MasterEntry.findOne({
+      type, event: scopeEvent, isDeleted: false,
+      name: { $regex: `^${name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+    });
+    if (dup) {
+      return res.status(400).json({ success: false, message: `"${name}" already exists in this master list` });
+    }
+    const entry = await MasterEntry.create({
+      type, name: name.trim(), nameHi, code: code || name.trim().toUpperCase().replace(/\s+/g, '_'),
+      event: scopeEvent, description, sortOrder: sortOrder || 0,
+      isActive: isActive !== false, createdBy: req.user._id,
+    });
+    await AuditLog.create({
+      user: req.user._id, action: 'CREATE', module: 'MASTER',
+      recordId: entry._id, recordModel: 'MasterEntry',
+      description: `Master ${type} entry "${entry.name}" created`,
+      event: scopeEvent || undefined, ipAddress: req.ip,
+    });
+    res.status(201).json({ success: true, data: entry });
+  } catch (error) {
+    logger.error('Create master entry error:', error);
+    res.status(500).json({ success: false, message: 'Failed to create master entry' });
+  }
+});
+
+router.put('/entries/:id', authenticate, authorize('master:manage'), async (req, res) => {
+  try {
+    const entry = await MasterEntry.findById(req.params.id);
+    if (!entry || entry.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Master entry not found' });
+    }
+    ['name', 'nameHi', 'code', 'description', 'sortOrder', 'isActive'].forEach(f => {
+      if (req.body[f] !== undefined) entry[f] = req.body[f];
+    });
+    entry.updatedBy = req.user._id;
+    await entry.save();
+    res.json({ success: true, data: entry });
+  } catch (error) {
+    logger.error('Update master entry error:', error);
+    res.status(500).json({ success: false, message: 'Failed to update master entry' });
+  }
+});
+
+router.delete('/entries/:id', authenticate, authorize('master:manage'), async (req, res) => {
+  try {
+    const entry = await MasterEntry.findById(req.params.id);
+    if (!entry || entry.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Master entry not found' });
+    }
+    entry.isDeleted = true;
+    entry.updatedBy = req.user._id;
+    await entry.save();
+    await AuditLog.create({
+      user: req.user._id, action: 'DELETE', module: 'MASTER',
+      recordId: entry._id, recordModel: 'MasterEntry',
+      description: `Master ${entry.type} entry "${entry.name}" deleted`,
+      event: entry.event || undefined, ipAddress: req.ip,
+    });
+    res.json({ success: true, message: 'Master entry deleted' });
+  } catch (error) {
+    logger.error('Delete master entry error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete master entry' });
   }
 });
 

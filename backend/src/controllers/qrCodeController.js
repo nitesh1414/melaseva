@@ -528,6 +528,7 @@ exports.getAssetByQRCode = async (req, res) => {
       response.asset = {
         _id: asset._id,
         assetId: asset.assetId,
+        name: asset.name,
         assetNumber: asset.assetNumber,
         assetType: asset.assetType,
         poleNumber: asset.poleNumber || qrCode.poleNumber,
@@ -536,6 +537,7 @@ exports.getAssetByQRCode = async (req, res) => {
         department: asset.department,
         location: asset.location,
         address: asset.address,
+        gisTag: asset.gisTag,
         status: asset.status,
         description: asset.description,
       };

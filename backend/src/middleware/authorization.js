@@ -18,10 +18,14 @@ const authorize = (...requiredPermissions) => {
       return next();
     }
 
-    // Check if user has any of the required permissions
-    const hasPermission = requiredPermissions.some(permission => 
-      userPermissions.includes(permission)
-    );
+    // Check if user has any of the required permissions.
+    // A blanket "<module>:manage" permission also grants every action of that
+    // module (e.g. asset:manage covers asset:create / asset:update).
+    const hasPermission = requiredPermissions.some(permission => {
+      if (userPermissions.includes(permission)) return true;
+      const module = permission.split(':')[0];
+      return module && userPermissions.includes(`${module}:manage`);
+    });
 
     if (!hasPermission) {
       logger.warn(`Unauthorized access attempt by user ${req.user._id} (${req.user.role}) for permissions: ${requiredPermissions.join(', ')}`);

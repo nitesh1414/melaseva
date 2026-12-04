@@ -41,6 +41,7 @@ const seed = async () => {
       name: 'Super Admin',
       email: 'admin@melaseva.com',
       mobile: '9999999999',
+      loginId: 'admin',
       password: 'Admin@123',
       role: ROLES.SUPER_ADMIN,
       status: 'ACTIVE',
@@ -184,6 +185,7 @@ const seed = async () => {
         name: u.name,
         email: `${u.name.toLowerCase().replace(' ', '.')}@melaseva.com`,
         mobile: `9876543${String(200 + i).padStart(3, '0')}`,
+        loginId: u.name.toLowerCase().replace(/\s+/g, '.'),
         password: 'User@123',
         role: u.role,
         department: u.dept ? u.dept._id : null,
@@ -238,6 +240,29 @@ const seed = async () => {
     }
     console.log('Created SLA Rules');
 
+    // Create global Master Entries (select-option masters)
+    const MasterEntry = require('../models/MasterEntry');
+    const { ASSET_TYPES } = require('../../../shared/constants');
+    await MasterEntry.deleteMany({});
+    const masterSeed = {
+      ASSET_TYPE: ASSET_TYPES,
+      FACILITY_TYPE: FACILITY_TYPES,
+      AMENITY: ['Wheelchair Access', 'Drinking Water', 'First Aid', 'CCTV', 'Lighting', 'Security Guard'],
+      ASSET_CATEGORY: ['Electrical', 'Water Supply', 'Sanitation', 'Safety & Security', 'Infrastructure', 'Other'],
+    };
+    for (const [type, names] of Object.entries(masterSeed)) {
+      await MasterEntry.insertMany(names.map((name, i) => ({
+        type,
+        name: String(name).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+        code: String(name).toUpperCase().replace(/\s+/g, '_'),
+        event: null,
+        sortOrder: i,
+        isActive: true,
+        createdBy: superAdmin._id,
+      })));
+    }
+    console.log('Created Master Entries (asset types, facility types, amenities, asset categories)');
+
     // Create Assets (50 demo assets)
     const assetTypes = ['ELECTRICAL_POLE', 'STREET_LIGHT', 'DISTRIBUTION_BOX', 'WATER_POINT', 'TRANSFORMER'];
     const assets = [];
@@ -251,6 +276,7 @@ const seed = async () => {
 
       const asset = new Asset({
         assetId: `MELA2026-${type.substring(0, 3)}-${String(i + 1).padStart(4, '0')}`,
+        name: `${type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())} #${i + 1}`,
         assetType: type,
         assetNumber: `${type.substring(0, 2)}-${String(i + 1).padStart(4, '0')}`,
         poleNumber: `P-${String(i + 1).padStart(5, '0')}`,
@@ -265,6 +291,7 @@ const seed = async () => {
         },
         gpsAccuracy: 5 + Math.random() * 10,
         address: { text: `${road.name}, ${sector.name}` },
+        gisTag: { tagged: true, taggedBy: superAdmin._id, taggedAt: new Date(), address: `${road.name}, ${sector.name}` },
         status: 'ACTIVE',
         createdBy: superAdmin._id,
       });
@@ -363,11 +390,13 @@ const seed = async () => {
     console.log('SEED DATA CREATED SUCCESSFULLY');
     console.log('========================================');
     console.log('Super Admin Login:');
+    console.log('  Login ID: admin');
     console.log('  Email: admin@melaseva.com');
     console.log('  Mobile: 9999999999');
     console.log('  Password: Admin@123');
     console.log('');
-    console.log('User Login:');
+    console.log('User Login (mobile app):');
+    console.log('  Login ID: rajesh.kumar (event admin), kavita.joshi (surveyor)');
     console.log('  Mobile: 9876543200');
     console.log('  Password: User@123');
     console.log('========================================\n');

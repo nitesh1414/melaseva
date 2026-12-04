@@ -2,21 +2,50 @@ const Facility = require('../models/Facility');
 const { AuditLog } = require('../models/Masters');
 const logger = require('../utils/logger');
 
+// Accept coordinates as { latitude, longitude } OR GeoJSON location object
+function facilityCoords(body) {
+  let lat = body.latitude;
+  let lng = body.longitude;
+  if ((lat === undefined || lng === undefined) && body.location?.coordinates?.length === 2) {
+    [lng, lat] = body.location.coordinates;
+  }
+  lat = parseFloat(lat);
+  lng = parseFloat(lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    return [lng, lat];
+  }
+  return null;
+}
+
 // POST /api/facilities
 exports.createFacility = async (req, res) => {
   try {
     const {
-      name, type, event, description, latitude, longitude,
+      name, type, description, department,
       address, contactNumber, operatingHours, capacity,
       status, amenities, managedBy, metadata,
     } = req.body;
+    const event = req.body.event || req.user?.event?._id || req.user?.event;
+
+    if (!name || !type || !event) {
+      return res.status(400).json({
+        success: false,
+        message: 'Facility name, type and event are required',
+      });
+    }
+
+    const coords = facilityCoords(req.body);
+    if (!coords) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid location (latitude & longitude) is required. Pin it on the map.',
+      });
+    }
 
     const facility = new Facility({
       name, type, event, description,
-      location: {
-        type: 'Point',
-        coordinates: [parseFloat(longitude), parseFloat(latitude)],
-      },
+      department: department || undefined, // optional managing department
+      location: { type: 'Point', coordinates: coords },
       address: address || {},
       contactNumber, operatingHours, capacity,
       status: status || 'ACTIVE',
@@ -29,7 +58,7 @@ exports.createFacility = async (req, res) => {
     }
 
     await facility.save();
-    await facility.populate(['event', 'address.sector', 'address.zone', 'managedBy.department']);
+    await facility.populate(['event', 'department', 'address.sector', 'address.zone', 'managedBy.department']);
 
     await AuditLog.create({
       user: req.user._id,
@@ -49,6 +78,12 @@ exports.createFacility = async (req, res) => {
     });
   } catch (error) {
     logger.error('Create facility error:', error);
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: Object.values(error.errors).map(e => e.message).join(', '),
+      });
+    }
     res.status(500).json({
       success: false,
       message: 'Failed to create facility',
@@ -71,14 +106,21 @@ exports.getFacilities = async (req, res) => {
     if (type) query.type = type;
     if (status) query.status = status;
     if (sector) query['address.sector'] = sector;
+    if (req.query.department) query.department = req.query.department;
 
     if (search) {
-      query.$text = { $search: search };
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+        { type: { $regex: search, $options: 'i' } },
+        { 'address.text': { $regex: search, $options: 'i' } },
+      ];
     }
 
     const total = await Facility.countDocuments(query);
     const facilities = await Facility.find(query)
       .populate('event', 'name code')
+      .populate('department', 'name code')
       .populate('address.sector', 'name code')
       .populate('address.zone', 'name')
       .populate('managedBy.department', 'name')
@@ -250,23 +292,38 @@ exports.updateFacility = async (req, res) => {
     }
 
     const fields = ['name', 'type', 'description', 'contactNumber',
-      'operatingHours', 'capacity', 'status', 'amenities', 'managedBy', 'metadata'];
-    
+      'operatingHours', 'capacity', 'status', 'amenities', 'managedBy', 'metadata', 'address'];
+
     fields.forEach(field => {
       if (req.body[field] !== undefined) {
         facility[field] = req.body[field];
       }
     });
 
-    if (req.body.latitude && req.body.longitude) {
-      facility.location = {
-        type: 'Point',
-        coordinates: [parseFloat(req.body.longitude), parseFloat(req.body.latitude)],
-      };
+    // Optional managing department (empty string clears it)
+    if (req.body.department !== undefined) {
+      facility.department = req.body.department || undefined;
+    }
+
+    const coords = facilityCoords(req.body);
+    if (coords) {
+      facility.location = { type: 'Point', coordinates: coords };
     }
 
     facility.updatedBy = req.user._id;
     await facility.save();
+    await facility.populate(['event', 'department']);
+
+    await AuditLog.create({
+      user: req.user._id,
+      action: 'UPDATE',
+      module: 'FACILITY',
+      recordId: facility._id,
+      recordModel: 'Facility',
+      description: `Facility ${facility.name} updated`,
+      event: facility.event?._id || facility.event,
+      ipAddress: req.ip,
+    });
 
     res.json({
       success: true,
@@ -275,9 +332,45 @@ exports.updateFacility = async (req, res) => {
     });
   } catch (error) {
     logger.error('Update facility error:', error);
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: Object.values(error.errors).map(e => e.message).join(', '),
+      });
+    }
     res.status(500).json({
       success: false,
       message: 'Failed to update facility',
     });
+  }
+};
+
+// DELETE /api/facilities/:id (soft delete)
+exports.deleteFacility = async (req, res) => {
+  try {
+    const facility = await Facility.findById(req.params.id);
+    if (!facility || facility.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Facility not found' });
+    }
+
+    facility.isDeleted = true;
+    facility.updatedBy = req.user._id;
+    await facility.save();
+
+    await AuditLog.create({
+      user: req.user._id,
+      action: 'DELETE',
+      module: 'FACILITY',
+      recordId: facility._id,
+      recordModel: 'Facility',
+      description: `Facility ${facility.name} deleted`,
+      event: facility.event,
+      ipAddress: req.ip,
+    });
+
+    res.json({ success: true, message: 'Facility deleted successfully' });
+  } catch (error) {
+    logger.error('Delete facility error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete facility' });
   }
 };

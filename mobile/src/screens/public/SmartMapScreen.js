@@ -7,6 +7,7 @@ import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
 
 const FACILITY_ICONS = {
   TOILET: '🚻',
@@ -31,6 +32,7 @@ const FACILITY_COLORS = {
 };
 
 export default function SmartMapScreen({ navigation }) {
+  const { t } = useLanguage();
   const [location, setLocation] = useState(null);
   const [facilities, setFacilities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -96,7 +98,7 @@ export default function SmartMapScreen({ navigation }) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#1d4ed8" />
-        <Text style={styles.loadingText}>Loading map...</Text>
+        <Text style={styles.loadingText}>{t('loadingMap')}</Text>
       </View>
     );
   }
@@ -142,7 +144,7 @@ export default function SmartMapScreen({ navigation }) {
               onPress={() => setFilter(item)}
             >
               <Text style={[styles.filterText, filter === item && styles.filterTextActive]}>
-                {FACILITY_ICONS[item] || '📍'} {item}
+                {FACILITY_ICONS[item] || '📍'} {item === 'ALL' ? t('all') : item}
               </Text>
             </TouchableOpacity>
           )}
@@ -152,7 +154,7 @@ export default function SmartMapScreen({ navigation }) {
 
       {/* Facility count */}
       <View style={styles.countBadge}>
-        <Text style={styles.countText}>{filteredFacilities.length} facilities nearby</Text>
+        <Text style={styles.countText}>{filteredFacilities.length} {t('facilitiesNearby')}</Text>
       </View>
     </View>
   );

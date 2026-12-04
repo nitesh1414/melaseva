@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { FiMapPin, FiSearch, FiX, FiNavigation } from 'react-icons/fi';
+import MapPickerModal from './MapPickerModal';
 
 export default function LocationPicker({ value, onChange, label = 'Location', required = false }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const searchRef = useRef(null);
 
   const searchLocation = async (query) => {
@@ -145,6 +147,14 @@ export default function LocationPicker({ value, onChange, label = 'Location', re
           >
             <FiNavigation size={18} />
           </button>
+          <button
+            type="button"
+            onClick={() => setMapOpen(true)}
+            className="btn-primary flex items-center gap-1.5 px-3 text-sm whitespace-nowrap"
+            title="Open map and pin the exact location"
+          >
+            <FiMapPin size={16} /> Pin on Map
+          </button>
         </div>
 
         {/* Search Results Dropdown */}
@@ -179,13 +189,32 @@ export default function LocationPicker({ value, onChange, label = 'Location', re
 
       {/* Display selected coordinates */}
       {value?.latitude && value?.longitude && (
-        <div className="flex items-center text-xs text-gray-500 bg-gray-50 px-3 py-2 rounded">
-          <FiMapPin className="mr-1" size={14} />
-          <span className="font-mono">
-            {parseFloat(value.latitude).toFixed(6)}, {parseFloat(value.longitude).toFixed(6)}
+        <div className="flex items-center justify-between text-xs text-gray-500 bg-gray-50 px-3 py-2 rounded">
+          <span className="flex items-center">
+            <FiMapPin className="mr-1" size={14} />
+            <span className="font-mono">
+              {parseFloat(value.latitude).toFixed(6)}, {parseFloat(value.longitude).toFixed(6)}
+            </span>
           </span>
+          <a
+            href={`https://www.google.com/maps?q=${value.latitude},${value.longitude}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary-600 hover:underline ml-2 whitespace-nowrap"
+          >
+            View on Google Maps ↗
+          </a>
         </div>
       )}
+
+      {/* Google Map pin picker */}
+      <MapPickerModal
+        open={mapOpen}
+        onClose={() => setMapOpen(false)}
+        value={value}
+        onConfirm={(loc) => onChange(loc)}
+        title={`Pin ${label}`}
+      />
     </div>
   );
 }

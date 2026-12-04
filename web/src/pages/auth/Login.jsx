@@ -16,9 +16,11 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const credentials = loginMethod === 'mobile' 
+    const credentials = loginMethod === 'mobile'
       ? { mobile: formData.mobile, password: formData.password }
-      : { email: formData.email, password: formData.password };
+      : loginMethod === 'loginId'
+        ? { loginId: formData.loginId, password: formData.password }
+        : { email: formData.email, password: formData.password };
     
     const result = await login(credentials);
     if (result.success) {
@@ -64,6 +66,13 @@ export default function Login() {
             <div className="flex mb-4 border-b">
               <button
                 type="button"
+                onClick={() => setLoginMethod('loginId')}
+                className={`flex-1 pb-2 text-sm font-medium ${loginMethod === 'loginId' ? 'text-primary-600 border-b-2 border-primary-600' : 'text-gray-500'}`}
+              >
+                Login ID
+              </button>
+              <button
+                type="button"
                 onClick={() => setLoginMethod('mobile')}
                 className={`flex-1 pb-2 text-sm font-medium ${loginMethod === 'mobile' ? 'text-primary-600 border-b-2 border-primary-600' : 'text-gray-500'}`}
               >
@@ -78,7 +87,20 @@ export default function Login() {
               </button>
             </div>
 
-            {loginMethod === 'mobile' ? (
+            {loginMethod === 'loginId' ? (
+              <div className="mb-4">
+                <label className="label">Login ID</label>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="e.g. rahul.verma"
+                  value={formData.loginId || ''}
+                  onChange={(e) => setFormData({ ...formData, loginId: e.target.value })}
+                  autoCapitalize="none"
+                  required
+                />
+              </div>
+            ) : loginMethod === 'mobile' ? (
               <div className="mb-4">
                 <label className="label">{t('mobile')}</label>
                 <input
@@ -128,7 +150,7 @@ export default function Login() {
 
           <div className="mt-6 pt-4 border-t text-center">
             <p className="text-sm text-gray-500">
-              Demo: Mobile: 9999999999 / Password: Admin@123
+              Demo: Login ID: admin (or Mobile: 9999999999) / Password: Admin@123
             </p>
           </div>
         </div>

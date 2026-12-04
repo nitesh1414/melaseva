@@ -9,6 +9,11 @@ const assetSchema = new mongoose.Schema({
     uppercase: true,
     trim: true,
   },
+  name: {
+    type: String,
+    trim: true,
+    maxlength: [200, 'Asset name cannot exceed 200 characters'],
+  },
   assetType: {
     type: String,
     required: [true, 'Asset type is required'],
@@ -49,20 +54,25 @@ const assetSchema = new mongoose.Schema({
     ref: 'Event',
     required: true,
   },
+  // Location is OPTIONAL at creation — the asset is first registered with a QR
+  // code, then GIS-tagged from the mobile app after the QR is pasted on it.
   location: {
     type: {
       type: String,
       enum: ['Point'],
-      default: 'Point',
-      required: true,
     },
     coordinates: {
       type: [Number], // [longitude, latitude]
-      required: true,
     },
   },
   gpsAccuracy: {
     type: Number, // in meters
+  },
+  gisTag: {
+    tagged: { type: Boolean, default: false },
+    taggedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    taggedAt: { type: Date },
+    address: { type: String, trim: true, maxlength: 300 }, // short manual address
   },
   address: {
     text: { type: String, trim: true },
@@ -120,8 +130,10 @@ const assetSchema = new mongoose.Schema({
   timestamps: true,
 });
 
-// Geospatial index - critical for location-based queries
-assetSchema.index({ location: '2dsphere' });
+// Geospatial index - critical for location-based queries (sparse: assets may
+// exist without GPS until they are GIS-tagged from the mobile app)
+assetSchema.index({ location: '2dsphere' }, { sparse: true });
+assetSchema.index({ 'gisTag.tagged': 1 });
 assetSchema.index({ assetId: 1 });
 assetSchema.index({ assetNumber: 1 });
 assetSchema.index({ event: 1, status: 1 });

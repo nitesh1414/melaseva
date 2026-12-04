@@ -4,7 +4,7 @@ const { authenticate } = require('../middleware/auth');
 const { authorize } = require('../middleware/authorization');
 const { uploadAssetPhoto } = require('../middleware/upload');
 const {
-  createFacility, getFacilities, getFacility, updateFacility,
+  createFacility, getFacilities, getFacility, updateFacility, deleteFacility,
   getNearbyFacilities, getFacilitiesForMap,
 } = require('../controllers/facilityController');
 
@@ -17,5 +17,6 @@ router.post('/', authenticate, authorize('facility:manage'), uploadAssetPhoto, c
 router.get('/', authenticate, getFacilities);
 router.get('/:id', authenticate, getFacility);
 router.put('/:id', authenticate, authorize('facility:manage'), updateFacility);
+router.delete('/:id', authenticate, authorize('facility:manage'), deleteFacility);
 
 module.exports = router;

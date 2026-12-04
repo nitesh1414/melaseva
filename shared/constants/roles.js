@@ -16,7 +16,8 @@ const ROLE_PERMISSIONS = {
   [ROLES.EVENT_ADMIN]: [
     'event:manage', 'asset:manage', 'complaint:manage', 'complaint:assign',
     'facility:manage', 'user:manage', 'report:view', 'dashboard:view',
-    'department:manage', 'category:manage', 'slarule:manage'
+    'department:manage', 'category:manage', 'slarule:manage', 'master:manage',
+    'qr:manage'
   ],
   [ROLES.CONTROL_ROOM_OPERATOR]: [
     'complaint:view', 'complaint:assign', 'complaint:reassign',
@@ -29,10 +30,11 @@ const ROLE_PERMISSIONS = {
   ],
   [ROLES.DEPARTMENT_OFFICER]: [
     'complaint:view_assigned', 'complaint:update', 'complaint:resolve',
-    'complaint:escalate'
+    'complaint:escalate', 'asset:update'
   ],
   [ROLES.FIELD_STAFF]: [
-    'complaint:view_assigned', 'complaint:update', 'complaint:resolve'
+    'complaint:view_assigned', 'complaint:update', 'complaint:resolve',
+    'asset:update'
   ],
   [ROLES.SURVEYOR]: [
     'asset:create', 'asset:update', 'asset:verify',

@@ -1,21 +1,24 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../i18n';
 
 export default function HomeScreen({ navigation }) {
+  const { t } = useLanguage();
+
   const quickActions = [
-    { icon: 'qr-code', title: 'Scan QR Code', desc: 'View asset info or register complaint', screen: 'Scan QR', color: '#1d4ed8' },
-    { icon: 'map', title: 'Smart Map', desc: 'Find nearby facilities', screen: 'Map', color: '#059669' },
-    { icon: 'clipboard', title: 'Register Complaint', desc: 'Report an issue', screen: 'Register', color: '#dc2626' },
-    { icon: 'search', title: 'Track Complaint', desc: 'Check status of your complaint', screen: 'Track', color: '#7c3aed' },
+    { icon: 'qr-code', title: t('scanQRCode'), desc: t('scanQRDesc'), screen: 'Scan QR', color: '#1d4ed8' },
+    { icon: 'map', title: t('smartMap'), desc: t('smartMapDesc'), screen: 'Map', color: '#059669' },
+    { icon: 'clipboard', title: t('registerComplaint'), desc: t('registerComplaintDesc'), screen: 'Register', color: '#dc2626' },
+    { icon: 'search', title: t('trackComplaint'), desc: t('trackComplaintDesc'), screen: 'Track', color: '#7c3aed' },
   ];
 
   return (
     <ScrollView style={styles.container}>
       <View style={styles.hero}>
         <Ionicons name="location" size={48} color="#fff" />
-        <Text style={styles.heroTitle}>Mela Seva</Text>
-        <Text style={styles.heroSubtitle}>Smart Asset & Complaint Management for Public Events</Text>
+        <Text style={styles.heroTitle}>{t('appName')}</Text>
+        <Text style={styles.heroSubtitle}>{t('heroSubtitle')}</Text>
       </View>
 
       <View style={styles.actionsGrid}>
@@ -35,20 +38,13 @@ export default function HomeScreen({ navigation }) {
       </View>
 
       <View style={styles.infoSection}>
-        <Text style={styles.infoTitle}>About Mela Seva</Text>
-        <Text style={styles.infoText}>
-          Mela Seva is a geo-tagged asset and complaint management system for large public events. 
-          Citizens can scan QR codes on infrastructure to view details, report issues, and track 
-          complaint resolution. Officials use the system to manage complaints efficiently with 
-          real-time location tracking.
-        </Text>
+        <Text style={styles.infoTitle}>{t('aboutTitle')}</Text>
+        <Text style={styles.infoText}>{t('aboutText')}</Text>
       </View>
 
       <View style={styles.helpSection}>
         <Ionicons name="information-circle" size={20} color="#64748b" />
-        <Text style={styles.helpText}>
-          No login required! Simply scan a QR code on any asset or use the features above.
-        </Text>
+        <Text style={styles.helpText}>{t('noLoginRequired')}</Text>
       </View>
 
       {/* Staff login link */}
@@ -64,7 +60,7 @@ export default function HomeScreen({ navigation }) {
         }}
       >
         <Ionicons name="lock-closed-outline" size={16} color="#94a3b8" />
-        <Text style={styles.staffLinkText}>Staff Login</Text>
+        <Text style={styles.staffLinkText}>{t('staffLoginBtn')}</Text>
       </TouchableOpacity>
     </ScrollView>
   );

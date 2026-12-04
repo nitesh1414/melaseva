@@ -74,3 +74,17 @@
 .gm-style {
   border-radius: 0.5rem;
 }
+
+/* ── Google Website Translator widget: hide chrome, keep translations ── */
+.goog-te-banner-frame,
+.goog-te-banner-frame.skiptranslate,
+iframe.skiptranslate,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-tooltip,
+.goog-tooltip:hover {
+  display: none !important;
+}
+body { top: 0 !important; }
+.goog-text-highlight { background: transparent !important; box-shadow: none !important; }
+#google_translate_element { display: none !important; }

@@ -85,6 +85,7 @@ export const assetAPI = {
   list: (params) => api.get('/assets', { params }),
   get: (id) => api.get(`/assets/${id}`),
   update: (id, data) => api.put(`/assets/${id}`, data),
+  gisTag: (id, data) => api.put(`/assets/${id}/gis-tag`, data),
   delete: (id) => api.delete(`/assets/${id}`),
   map: (eventId, params) => api.get(`/assets/map/${eventId}`, { params }),
   nearby: (params) => api.get('/assets/nearby', { params }),
@@ -106,6 +107,7 @@ export const eventAPI = {
   list: (params) => api.get('/events', { params }),
   get: (id) => api.get(`/events/${id}`),
   update: (id, data) => api.put(`/events/${id}`, data),
+  delete: (id) => api.delete(`/events/${id}`),
 };
 
 // Facility API
@@ -114,6 +116,7 @@ export const facilityAPI = {
   list: (params) => api.get('/facilities', { params }),
   get: (id) => api.get(`/facilities/${id}`),
   update: (id, data) => api.put(`/facilities/${id}`, data),
+  delete: (id) => api.delete(`/facilities/${id}`),
   nearby: (params) => api.get('/facilities/nearby', { params }),
   map: (eventId, params) => api.get(`/facilities/map/${eventId}`, { params }),
 };
@@ -138,6 +141,14 @@ export const mastersAPI = {
   createDepartment: (data) => api.post('/masters/departments', data),
   listDepartments: (params) => api.get('/masters/departments', { params }),
   updateDepartment: (id, data) => api.put(`/masters/departments/${id}`, data),
+  deleteDepartment: (id) => api.delete(`/masters/departments/${id}`),
+
+  // Generic master entries (asset types, facility types, amenities, ...)
+  listEntries: (params) => api.get('/masters/entries', { params }),
+  listPublicEntries: (params) => api.get('/masters/public/entries', { params }),
+  createEntry: (data) => api.post('/masters/entries', data),
+  updateEntry: (id, data) => api.put(`/masters/entries/${id}`, data),
+  deleteEntry: (id) => api.delete(`/masters/entries/${id}`),
   
   // Complaint Categories
   createCategory: (data) => api.post('/masters/complaint-categories', data),
@@ -152,14 +163,20 @@ export const mastersAPI = {
   // Zones
   createZone: (data) => api.post('/masters/zones', data),
   listZones: (params) => api.get('/masters/zones', { params }),
-  
+  updateZone: (id, data) => api.put(`/masters/zones/${id}`, data),
+  deleteZone: (id) => api.delete(`/masters/zones/${id}`),
+
   // Sectors
   createSector: (data) => api.post('/masters/sectors', data),
   listSectors: (params) => api.get('/masters/sectors', { params }),
-  
+  updateSector: (id, data) => api.put(`/masters/sectors/${id}`, data),
+  deleteSector: (id) => api.delete(`/masters/sectors/${id}`),
+
   // Roads
   createRoad: (data) => api.post('/masters/roads', data),
   listRoads: (params) => api.get('/masters/roads', { params }),
+  updateRoad: (id, data) => api.put(`/masters/roads/${id}`, data),
+  deleteRoad: (id) => api.delete(`/masters/roads/${id}`),
   
   // Audit Logs
   listAuditLogs: (params) => api.get('/masters/audit-logs', { params }),

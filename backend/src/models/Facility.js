@@ -17,6 +17,11 @@ const facilitySchema = new mongoose.Schema({
     ref: 'Event',
     required: true,
   },
+  // Managing department — OPTIONAL (a facility may be generic, e.g. a toilet)
+  department: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Department',
+  },
   description: {
     type: String,
     maxlength: 1000,

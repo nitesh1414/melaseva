@@ -21,6 +21,11 @@ import ResolveComplaintScreen from './src/screens/officer/ResolveComplaintScreen
 // Surveyor screens
 import SurveyorDashboard from './src/screens/surveyor/SurveyorDashboard';
 import AddAssetScreen from './src/screens/surveyor/AddAssetScreen';
+import GISTagScreen from './src/screens/surveyor/GISTagScreen';
+
+// Language / translation
+import { LanguageProvider, useLanguage } from './src/i18n';
+import LanguageSelector from './src/components/LanguageSelector';
 
 // Public screens
 import PublicHomeScreen from './src/screens/public/HomeScreen';
@@ -59,12 +64,42 @@ const headerOptions = {
   headerTitleStyle: { fontWeight: 'bold' },
 };
 
+// ─── Role gating (must match shared/constants/roles.js) ───
+// Officer-style navigator: complaint handling + asset view/GIS tagging
+const OFFICER_ROLES = [
+  'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'FIELD_STAFF',
+  // legacy aliases kept for older stored sessions
+  'FIELD_OFFICER', 'VERIFICATION_OFFICER',
+];
+// Admin-style navigator (same screens, broader data access)
+const ADMIN_ROLES = ['SUPER_ADMIN', 'EVENT_ADMIN', 'MIS_EXECUTIVE'];
+const ALL_STAFF_ROLES = [...OFFICER_ROLES, ...ADMIN_ROLES, 'SURVEYOR'];
+
+// Header actions: language switcher + logout
+function HeaderActions({ onLogout }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <LanguageSelector color="#fff" />
+      <Ionicons name="log-out-outline" size={22} color="#fff" style={{ marginRight: 8, marginLeft: 4 }}
+        onPress={() => {
+          Alert.alert('Logout', 'Are you sure you want to logout?', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Logout', style: 'destructive', onPress: onLogout },
+          ]);
+        }}
+      />
+    </View>
+  );
+}
+
 // ─── Public Tab Navigator ───────────────────────────────
 function PublicTabNavigator() {
+  const { t } = useLanguage();
   return (
     <PublicTab.Navigator
       screenOptions={({ route }) => ({
         ...headerOptions,
+        headerRight: () => <LanguageSelector color="#fff" />,
         tabBarIcon: ({ focused, color, size }) => {
           let iconName;
           if (route.name === 'Home') iconName = focused ? 'home' : 'home-outline';
@@ -79,65 +114,52 @@ function PublicTabNavigator() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       })}
     >
-      <PublicTab.Screen name="Home" component={PublicHomeScreen} options={{ title: 'Home' }} />
-      <PublicTab.Screen name="Scan QR" component={ScanQRScreen} options={{ title: 'Scan QR' }} />
-      <PublicTab.Screen name="Map" component={SmartMapScreen} options={{ title: 'Map' }} />
-      <PublicTab.Screen name="Register" component={RegisterComplaintScreen} options={{ title: 'Register' }} />
-      <PublicTab.Screen name="Track" component={TrackComplaintScreen} options={{ title: 'Track' }} />
+      <PublicTab.Screen name="Home" component={PublicHomeScreen} options={{ title: t('home') }} />
+      <PublicTab.Screen name="Scan QR" component={ScanQRScreen} options={{ title: t('scanQR') }} />
+      <PublicTab.Screen name="Map" component={SmartMapScreen} options={{ title: t('map') }} />
+      <PublicTab.Screen name="Register" component={RegisterComplaintScreen} options={{ title: t('register') }} />
+      <PublicTab.Screen name="Track" component={TrackComplaintScreen} options={{ title: t('track') }} />
     </PublicTab.Navigator>
   );
 }
 
 // ─── Officer Navigator ──────────────────────────────────
 function OfficerNavigator({ onLogout }) {
+  const { t } = useLanguage();
   return (
     <OfficerStack.Navigator screenOptions={headerOptions}>
       <OfficerStack.Screen name="OfficerDashboard" component={OfficerDashboard}
         options={{
-          title: 'Dashboard',
-          headerRight: () => (
-            <Ionicons name="log-out-outline" size={22} color="#fff" style={{ marginRight: 8 }}
-              onPress={() => {
-                Alert.alert('Logout', 'Are you sure you want to logout?', [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Logout', style: 'destructive', onPress: onLogout },
-                ]);
-              }}
-            />
-          ),
+          title: t('dashboard'),
+          headerRight: () => <HeaderActions onLogout={onLogout} />,
         }}
       />
       <OfficerStack.Screen name="ComplaintDetail" component={ComplaintDetailScreen} options={{ title: 'Complaint Details' }} />
       <OfficerStack.Screen name="ResolveComplaint" component={ResolveComplaintScreen} options={{ title: 'Resolve Complaint' }} />
-      <OfficerStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: 'Smart Map' }} />
-      <OfficerStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: 'Asset Details' }} />
+      <OfficerStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: t('smartMap') }} />
+      <OfficerStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: t('assetDetails') }} />
+      <OfficerStack.Screen name="GISTag" component={GISTagScreen} options={{ title: t('gisTagAsset') }} />
+      <OfficerStack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: t('scanQR') }} />
     </OfficerStack.Navigator>
   );
 }
 
 // ─── Surveyor Navigator ─────────────────────────────────
 function SurveyorNavigator({ onLogout }) {
+  const { t } = useLanguage();
   return (
     <SurveyorStack.Navigator screenOptions={headerOptions}>
       <SurveyorStack.Screen name="SurveyorDashboard" component={SurveyorDashboard}
         options={{
-          title: 'Surveyor Dashboard',
-          headerRight: () => (
-            <Ionicons name="log-out-outline" size={22} color="#fff" style={{ marginRight: 8 }}
-              onPress={() => {
-                Alert.alert('Logout', 'Are you sure you want to logout?', [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Logout', style: 'destructive', onPress: onLogout },
-                ]);
-              }}
-            />
-          ),
+          title: t('surveyorDashboard'),
+          headerRight: () => <HeaderActions onLogout={onLogout} />,
         }}
       />
-      <SurveyorStack.Screen name="AddAsset" component={AddAssetScreen} options={{ title: 'Add New Asset' }} />
-      <SurveyorStack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: 'Scan QR Code' }} />
-      <SurveyorStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: 'Asset Details' }} />
-      <SurveyorStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: 'Smart Map' }} />
+      <SurveyorStack.Screen name="AddAsset" component={AddAssetScreen} options={{ title: t('addAsset') }} />
+      <SurveyorStack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: t('scanQR') }} />
+      <SurveyorStack.Screen name="GISTag" component={GISTagScreen} options={{ title: t('gisTagAsset') }} />
+      <SurveyorStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: t('assetDetails') }} />
+      <SurveyorStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: t('smartMap') }} />
     </SurveyorStack.Navigator>
   );
 }
@@ -203,6 +225,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <LanguageProvider>
       <NavigationContainer theme={navTheme}>
         <StatusBar style="light" />
         <RootStack.Navigator screenOptions={{ headerShown: false }}>
@@ -221,8 +244,8 @@ export default function App() {
             </>
           )}
 
-          {/* ─── Officer (FIELD_OFFICER / VERIFICATION_OFFICER / DEPARTMENT_OFFICER) ─── */}
-          {isAuthenticated && ['FIELD_OFFICER', 'VERIFICATION_OFFICER', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN', 'CONTROL_ROOM_OPERATOR'].includes(userRole) && (
+          {/* ─── Officer (DEPARTMENT_OFFICER / FIELD_STAFF / CONTROL_ROOM_OPERATOR / DEPARTMENT_ADMIN) ─── */}
+          {isAuthenticated && OFFICER_ROLES.includes(userRole) && (
             <RootStack.Screen name="Officer">
               {() => <OfficerNavigator onLogout={handleLogout} />}
             </RootStack.Screen>
@@ -236,19 +259,20 @@ export default function App() {
           )}
 
           {/* ─── Admin/Super Admin (view as officer for now) ─── */}
-          {isAuthenticated && ['SUPER_ADMIN', 'EVENT_ADMIN', 'MIS_EXECUTIVE'].includes(userRole) && (
+          {isAuthenticated && ADMIN_ROLES.includes(userRole) && (
             <RootStack.Screen name="Officer">
               {() => <OfficerNavigator onLogout={handleLogout} />}
             </RootStack.Screen>
           )}
 
           {/* ─── Unknown role fallback → show public ─── */}
-          {isAuthenticated && !['FIELD_OFFICER', 'VERIFICATION_OFFICER', 'DEPARTMENT_OFFICER', 'DEPARTMENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'SURVEYOR', 'SUPER_ADMIN', 'EVENT_ADMIN', 'MIS_EXECUTIVE'].includes(userRole) && (
+          {isAuthenticated && !ALL_STAFF_ROLES.includes(userRole) && (
             <RootStack.Screen name="Public" component={PublicTabNavigator} />
           )}
 
         </RootStack.Navigator>
       </NavigationContainer>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }

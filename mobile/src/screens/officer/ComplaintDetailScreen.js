@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
 
 const statusColors = {
   NEW: '#3b82f6', RECEIVED: '#8b5cf6', ASSIGNED: '#f59e0b',
@@ -13,17 +14,20 @@ const statusColors = {
 };
 
 export default function ComplaintDetailScreen({ route, navigation }) {
+  const { t } = useLanguage();
   const { complaint } = route.params;
   const [loading, setLoading] = useState(false);
 
+  const statusLabel = (s) => t(`status_${s}`) !== `status_${s}` ? t(`status_${s}`) : (s || '').replace(/_/g, ' ');
+
   const updateStatus = async (newStatus) => {
     Alert.alert(
-      'Confirm',
-      `Change status to ${newStatus}?`,
+      t('confirm'),
+      `${t('changeStatusTo')} ${statusLabel(newStatus)}?`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('cancel'), style: 'cancel' },
         {
-          text: 'Confirm',
+          text: t('confirm'),
           onPress: async () => {
             setLoading(true);
             try {
@@ -31,11 +35,11 @@ export default function ComplaintDetailScreen({ route, navigation }) {
                 status: newStatus,
               });
               if (response.data.success) {
-                Alert.alert('Success', `Complaint status updated to ${newStatus}`);
+                Alert.alert(t('success'), `${t('statusUpdated')} ${statusLabel(newStatus)}`);
                 navigation.goBack();
               }
             } catch (error) {
-              Alert.alert('Error', error.response?.data?.message || 'Failed to update status');
+              Alert.alert(t('error'), error.response?.data?.message || t('failedUpdateStatus'));
             } finally {
               setLoading(false);
             }
@@ -59,7 +63,7 @@ export default function ComplaintDetailScreen({ route, navigation }) {
         <View style={styles.idRow}>
           <Text style={styles.complaintId}>#{complaint.complaintId}</Text>
           <View style={[styles.badge, { backgroundColor: statusColors[complaint.status] }]}>
-            <Text style={styles.badgeText}>{complaint.status}</Text>
+            <Text style={styles.badgeText}>{statusLabel(complaint.status)}</Text>
           </View>
         </View>
         <Text style={styles.category}>{complaint.category}</Text>
@@ -67,16 +71,16 @@ export default function ComplaintDetailScreen({ route, navigation }) {
 
       {/* Description */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Description</Text>
+        <Text style={styles.sectionTitle}>{t('description')}</Text>
         <Text style={styles.description}>{complaint.description}</Text>
       </View>
 
       {/* Reporter Info */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Reporter Information</Text>
+        <Text style={styles.sectionTitle}>{t('reporterInfo')}</Text>
         <View style={styles.infoRow}>
           <Ionicons name="person" size={16} color="#64748b" />
-          <Text style={styles.infoText}>{complaint.reporterName || 'Anonymous'}</Text>
+          <Text style={styles.infoText}>{complaint.reporterName || t('anonymous')}</Text>
         </View>
         {complaint.reporterMobile && (
           <View style={styles.infoRow}>
@@ -89,10 +93,10 @@ export default function ComplaintDetailScreen({ route, navigation }) {
       {/* Location */}
       {complaint.location?.coordinates && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Location</Text>
+          <Text style={styles.sectionTitle}>{t('location')}</Text>
           <TouchableOpacity style={styles.mapLink} onPress={openMap}>
             <Ionicons name="location" size={16} color="#1d4ed8" />
-            <Text style={styles.mapLinkText}>Open in Google Maps</Text>
+            <Text style={styles.mapLinkText}>{t('openInGoogleMaps')}</Text>
           </TouchableOpacity>
           <Text style={styles.coords}>
             Lat: {complaint.location.coordinates[1]?.toFixed(6)}, Lng: {complaint.location.coordinates[0]?.toFixed(6)}
@@ -103,7 +107,7 @@ export default function ComplaintDetailScreen({ route, navigation }) {
       {/* Images */}
       {complaint.images && complaint.images.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Photos</Text>
+          <Text style={styles.sectionTitle}>{t('photos')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {complaint.images.map((img, index) => (
               <Image key={index} source={{ uri: img }} style={styles.image} />
@@ -115,7 +119,7 @@ export default function ComplaintDetailScreen({ route, navigation }) {
       {/* Timeline */}
       {complaint.timeline && complaint.timeline.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Timeline</Text>
+          <Text style={styles.sectionTitle}>{t('timeline')}</Text>
           {complaint.timeline.map((event, index) => (
             <View key={index} style={styles.timelineItem}>
               <View style={styles.timelineDot} />
@@ -139,14 +143,14 @@ export default function ComplaintDetailScreen({ route, navigation }) {
               onPress={() => updateStatus('IN_PROGRESS')}
               disabled={loading}
             >
-              <Text style={styles.actionBtnText}>Start Work</Text>
+              <Text style={styles.actionBtnText}>{t('startWork')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: '#ef4444' }]}
               onPress={() => updateStatus('REJECTED')}
               disabled={loading}
             >
-              <Text style={styles.actionBtnText}>Reject</Text>
+              <Text style={styles.actionBtnText}>{t('reject')}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -155,7 +159,7 @@ export default function ComplaintDetailScreen({ route, navigation }) {
             style={[styles.actionBtn, { backgroundColor: '#1d4ed8', flex: 1 }]}
             onPress={() => navigation.navigate('ResolveComplaint', { complaint })}
           >
-            <Text style={styles.actionBtnText}>Resolve</Text>
+            <Text style={styles.actionBtnText}>{t('resolve')}</Text>
           </TouchableOpacity>
         )}
       </View>

@@ -15,6 +15,7 @@ import EventManagement from './pages/admin/EventManagement';
 import QRCodeManagement from './pages/admin/QRCodeManagement';
 import Reports from './pages/admin/Reports';
 import DepartmentCategory from './pages/admin/DepartmentCategory';
+import MasterData from './pages/admin/MasterData';
 import PublicComplaint from './pages/public/PublicComplaint';
 import PublicMap from './pages/public/PublicMap';
 import TrackComplaint from './pages/public/TrackComplaint';
@@ -76,6 +77,9 @@ function App() {
           
           {/* Department & Category Management */}
           <Route path="departments" element={<DepartmentCategory />} />
+
+          {/* Master Data (all select options) */}
+          <Route path="masters" element={<MasterData />} />
           
           {/* QR Code Management */}
           <Route path="qr-codes" element={<QRCodeManagement />} />

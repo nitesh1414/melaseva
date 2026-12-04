@@ -5,6 +5,7 @@ import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { FiDownload, FiCalendar } from 'react-icons/fi';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import DataTable from '../../components/DataTable';
 
 const COLORS = ['#3b82f6', '#f59e0b', '#ef4444', '#10b981', '#6366f1', '#8b5cf6', '#ec4899', '#14b8a6'];
 
@@ -111,32 +112,30 @@ export default function Reports() {
 
       {/* Department-wise Table */}
       {deptStats.length > 0 && (
-        <div className="card overflow-hidden p-0">
-          <h3 className="text-lg font-semibold p-4 pb-2">Department-wise Summary</h3>
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Department</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Total</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Resolved</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Overdue</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Rate</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {deptStats.map((d, i) => (
-                <tr key={i}>
-                  <td className="px-4 py-3 text-sm font-medium">{d.department?.name || 'Unknown'}</td>
-                  <td className="px-4 py-3 text-sm text-center">{d.total}</td>
-                  <td className="px-4 py-3 text-sm text-center text-green-600">{d.resolved}</td>
-                  <td className="px-4 py-3 text-sm text-center text-red-600">{d.overdue}</td>
-                  <td className="px-4 py-3 text-sm text-center">
-                    <span className="font-medium">{d.total > 0 ? ((d.resolved / d.total) * 100).toFixed(0) : 0}%</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div>
+          <h3 className="text-lg font-semibold mb-2">Department-wise Summary</h3>
+          <DataTable
+            title="Department Summary"
+            data={deptStats}
+            defaultPageSize={10}
+            columns={[
+              {
+                header: 'Department',
+                accessorKey: 'department',
+                exportValue: (d) => d.department?.name || 'Unknown',
+                cell: (d) => <span className="font-medium">{d.department?.name || 'Unknown'}</span>,
+              },
+              { header: 'Total', accessorKey: 'total' },
+              { header: 'Resolved', accessorKey: 'resolved', cell: (d) => <span className="text-green-600">{d.resolved}</span> },
+              { header: 'Overdue', accessorKey: 'overdue', cell: (d) => <span className="text-red-600">{d.overdue}</span> },
+              {
+                header: 'Rate',
+                accessorKey: 'rate',
+                exportValue: (d) => `${d.total > 0 ? ((d.resolved / d.total) * 100).toFixed(0) : 0}%`,
+                cell: (d) => <span className="font-medium">{d.total > 0 ? ((d.resolved / d.total) * 100).toFixed(0) : 0}%</span>,
+              },
+            ]}
+          />
         </div>
       )}
 

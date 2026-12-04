@@ -6,23 +6,32 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
+import LanguageSelector from '../../components/LanguageSelector';
 
 export default function LoginScreen({ onLogin, navigation }) {
-  const [mobile, setMobile] = useState('');
+  const { t } = useLanguage();
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [secureText, setSecureText] = useState(true);
 
   const handleLogin = async () => {
-    if (!mobile.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please enter mobile number and password');
+    if (!identifier.trim() || !password.trim()) {
+      Alert.alert(t('error'), `${t('loginIdOrMobile')} + ${t('password')}`);
       return;
     }
 
+    // 10-digit number → mobile login; anything else → Login ID
+    const trimmed = identifier.trim();
+    const credentials = /^\d{10}$/.test(trimmed)
+      ? { mobile: trimmed, password }
+      : { loginId: trimmed, password };
+
     setLoading(true);
     try {
-      const response = await api.post('/auth/login', { mobile, password });
-      
+      const response = await api.post('/auth/login', credentials);
+
       if (response.data.success) {
         const { accessToken } = response.data.data;
         const user = response.data.data.user;
@@ -48,27 +57,32 @@ export default function LoginScreen({ onLogin, navigation }) {
           style={styles.backBtn}
         >
           <Ionicons name="arrow-back" size={22} color="#64748b" />
-          <Text style={styles.backBtnText}>Back</Text>
+          <Text style={styles.backBtnText}>{t('back')}</Text>
         </TouchableOpacity>
+
+        {/* Language switcher */}
+        <View style={styles.langBtn}>
+          <LanguageSelector color="#1d4ed8" showLabel />
+        </View>
 
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <Ionicons name="location" size={60} color="#1d4ed8" />
           </View>
-          <Text style={styles.title}>Mela Seva</Text>
-          <Text style={styles.subtitle}>Staff Login</Text>
+          <Text style={styles.title}>{t('appName')}</Text>
+          <Text style={styles.subtitle}>{t('staffLogin')}</Text>
         </View>
 
         <View style={styles.form}>
           <View style={styles.inputContainer}>
-            <Ionicons name="phone-portrait" size={20} color="#64748b" style={styles.inputIcon} />
+            <Ionicons name="person" size={20} color="#64748b" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
-              placeholder="Mobile Number"
-              value={mobile}
-              onChangeText={setMobile}
-              keyboardType="phone-pad"
-              maxLength={10}
+              placeholder={t('loginIdOrMobile')}
+              value={identifier}
+              onChangeText={setIdentifier}
+              autoCapitalize="none"
+              autoCorrect={false}
               placeholderTextColor="#94a3b8"
             />
           </View>
@@ -77,7 +91,7 @@ export default function LoginScreen({ onLogin, navigation }) {
             <Ionicons name="lock-closed" size={20} color="#64748b" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
-              placeholder="Password"
+              placeholder={t('password')}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={secureText}
@@ -96,7 +110,7 @@ export default function LoginScreen({ onLogin, navigation }) {
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.loginButtonText}>Login</Text>
+              <Text style={styles.loginButtonText}>{t('login')}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -116,6 +130,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 50, left: 20, zIndex: 10,
     flexDirection: 'row', alignItems: 'center', padding: 8,
   },
+  langBtn: { position: 'absolute', top: 50, right: 20, zIndex: 10 },
   backBtnText: { fontSize: 15, color: '#64748b', marginLeft: 4, fontWeight: '500' },
   header: { alignItems: 'center', marginBottom: 48 },
   logoContainer: {

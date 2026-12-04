@@ -4,9 +4,12 @@ const logger = require('../utils/logger');
 const bcrypt = require('bcryptjs');
 
 // POST /api/users - Create user
+// Creates the mobile-app / web login credentials (loginId + password) together
+// with the department & category assignment.
 exports.createUser = async (req, res) => {
   try {
-    const { name, email, mobile, password, role, department, event, employeeId } = req.body;
+    const { name, email, mobile, password, role, department, category, event, employeeId, status } = req.body;
+    let { loginId } = req.body;
 
     // Check duplicate mobile
     const existingMobile = await User.findOne({ mobile, isDeleted: false });
@@ -28,20 +31,44 @@ exports.createUser = async (req, res) => {
       }
     }
 
+    // Auto-generate a login ID from the name when not supplied (e.g. "rajesh.kumar" / "rajesh.kumar2")
+    if (!loginId || !String(loginId).trim()) {
+      const base = String(name || 'user').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').substring(0, 20) || 'user';
+      loginId = base;
+      let suffix = 1;
+      while (await User.findOne({ loginId, isDeleted: false })) {
+        suffix += 1;
+        loginId = `${base}${suffix}`;
+      }
+    }
+    loginId = String(loginId).toLowerCase().trim();
+
+    // Check duplicate login ID
+    const existingLoginId = await User.findOne({ loginId, isDeleted: false });
+    if (existingLoginId) {
+      return res.status(400).json({
+        success: false,
+        message: `Login ID "${loginId}" is already taken. Please choose another.`,
+      });
+    }
+
     const user = new User({
       name,
-      email,
+      email: email || undefined,
       mobile,
+      loginId,
       password: password || 'Mela@123', // default password
       role,
-      department,
+      department: department || undefined,
+      category: category || undefined,
       event,
       employeeId,
+      status: status || 'ACTIVE',
       createdBy: req.user._id,
     });
 
     await user.save();
-    await user.populate(['department', 'event']);
+    await user.populate(['department', 'event', 'category']);
 
     await AuditLog.create({
       user: req.user._id,
@@ -56,8 +83,13 @@ exports.createUser = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'User created successfully',
+      message: `User created. Mobile app login → Login ID: ${user.loginId} (or mobile ${user.mobile})`,
       data: user,
+      credentials: {
+        loginId: user.loginId,
+        mobile: user.mobile,
+        password: password || 'Mela@123',
+      },
     });
   } catch (error) {
     logger.error('Create user error:', error);
@@ -92,11 +124,14 @@ exports.getUsers = async (req, res) => {
     if (department) query.department = department;
     if (status) query.status = status;
 
+    if (req.query.category) query.category = req.query.category;
+
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: 'i' } },
         { email: { $regex: search, $options: 'i' } },
         { mobile: { $regex: search, $options: 'i' } },
+        { loginId: { $regex: search, $options: 'i' } },
         { employeeId: { $regex: search, $options: 'i' } },
       ];
     }
@@ -104,6 +139,7 @@ exports.getUsers = async (req, res) => {
     const total = await User.countDocuments(query);
     const users = await User.find(query)
       .populate('department', 'name code')
+      .populate('category', 'name')
       .populate('event', 'name code')
       .sort(sort)
       .skip((parseInt(page) - 1) * parseInt(limit))
@@ -133,6 +169,7 @@ exports.getUser = async (req, res) => {
   try {
     const user = await User.findById(req.params.id)
       .populate('department', 'name code')
+      .populate('category', 'name')
       .populate('event', 'name code');
 
     if (!user || user.isDeleted) {
@@ -166,16 +203,50 @@ exports.updateUser = async (req, res) => {
       });
     }
 
-    const updatableFields = ['name', 'email', 'role', 'department', 'event', 'status', 'employeeId'];
+    const updatableFields = ['name', 'email', 'mobile', 'role', 'department', 'category', 'event', 'status', 'employeeId'];
+    const optionalRefs = ['department', 'category'];
+
+    // Login ID change — validate uniqueness
+    if (req.body.loginId !== undefined && String(req.body.loginId).trim()) {
+      const newLoginId = String(req.body.loginId).toLowerCase().trim();
+      if (newLoginId !== user.loginId) {
+        const dup = await User.findOne({ loginId: newLoginId, isDeleted: false, _id: { $ne: user._id } });
+        if (dup) {
+          return res.status(400).json({ success: false, message: `Login ID "${newLoginId}" is already taken` });
+        }
+        user.loginId = newLoginId;
+      }
+    }
+
+    // Mobile change — validate uniqueness
+    if (req.body.mobile !== undefined && req.body.mobile !== user.mobile) {
+      const dupMobile = await User.findOne({ mobile: req.body.mobile, isDeleted: false, _id: { $ne: user._id } });
+      if (dupMobile) {
+        return res.status(400).json({ success: false, message: 'Another user already uses this mobile number' });
+      }
+    }
+
     updatableFields.forEach(field => {
       if (req.body[field] !== undefined) {
-        user[field] = req.body[field];
+        if (optionalRefs.includes(field) && (req.body[field] === '' || req.body[field] === null)) {
+          user[field] = undefined;
+        } else {
+          user[field] = req.body[field];
+        }
       }
     });
 
+    // Optional password change from the edit form
+    if (req.body.password) {
+      if (String(req.body.password).length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+      }
+      user.password = req.body.password;
+    }
+
     user.updatedBy = req.user._id;
     await user.save();
-    await user.populate(['department', 'event']);
+    await user.populate(['department', 'event', 'category']);
 
     await AuditLog.create({
       user: req.user._id,
@@ -195,6 +266,12 @@ exports.updateUser = async (req, res) => {
     });
   } catch (error) {
     logger.error('Update user error:', error);
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: Object.values(error.errors).map(e => e.message).join(', '),
+      });
+    }
     res.status(500).json({
       success: false,
       message: 'Failed to update user',

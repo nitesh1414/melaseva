@@ -33,6 +33,15 @@ const userSchema = new mongoose.Schema({
     trim: true,
     sparse: true,
   },
+  // Login ID for web + mobile app (username). Mobile/email also work.
+  loginId: {
+    type: String,
+    trim: true,
+    lowercase: true,
+    sparse: true,
+    minlength: [3, 'Login ID must be at least 3 characters'],
+    match: [/^[a-z0-9._-]+$/, 'Login ID may only contain letters, numbers, dots, underscores and hyphens'],
+  },
   role: {
     type: String,
     enum: Object.values(ROLES),
@@ -42,6 +51,11 @@ const userSchema = new mongoose.Schema({
   department: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Department',
+  },
+  // Working category within the department (master: ComplaintCategory)
+  category: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ComplaintCategory',
   },
   event: {
     type: mongoose.Schema.Types.ObjectId,
@@ -87,6 +101,8 @@ const userSchema = new mongoose.Schema({
 // Indexes
 userSchema.index({ email: 1 });
 userSchema.index({ mobile: 1 });
+userSchema.index({ loginId: 1 }, { unique: true, sparse: true });
+userSchema.index({ category: 1 });
 userSchema.index({ role: 1 });
 userSchema.index({ department: 1 });
 userSchema.index({ event: 1 });

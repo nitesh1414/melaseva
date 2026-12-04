@@ -224,3 +224,34 @@ exports.updateEvent = async (req, res) => {
     });
   }
 };
+
+// DELETE /api/events/:id (soft delete)
+exports.deleteEvent = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id);
+    if (!event || event.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    event.isDeleted = true;
+    event.status = 'ARCHIVED';
+    event.updatedBy = req.user._id;
+    await event.save();
+
+    await AuditLog.create({
+      user: req.user._id,
+      action: 'DELETE',
+      module: 'EVENT',
+      recordId: event._id,
+      recordModel: 'Event',
+      description: `Event ${event.name} deleted (archived)`,
+      event: event._id,
+      ipAddress: req.ip,
+    });
+
+    res.json({ success: true, message: 'Event deleted successfully' });
+  } catch (error) {
+    logger.error('Delete event error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete event' });
+  }
+};

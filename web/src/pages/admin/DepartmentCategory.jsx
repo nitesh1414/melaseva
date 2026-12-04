@@ -4,8 +4,7 @@ import { mastersAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import {
-  FiPlus, FiEdit2, FiTrash2, FiX, FiCheck, FiBriefcase,
-  FiTag, FiChevronDown, FiChevronRight
+  FiPlus, FiEdit2, FiTrash2, FiX, FiCheck, FiBriefcase, FiTag
 } from 'react-icons/fi';
 import DataTable from '../../components/DataTable';
 
@@ -14,17 +13,16 @@ export default function DepartmentCategory() {
   const eventId = user?.event?._id || user?.event;
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('departments');
-  const [expandedDept, setExpandedDept] = useState(null);
 
   // Department form
   const [deptModal, setDeptModal] = useState(false);
   const [editingDept, setEditingDept] = useState(null);
-  const [deptForm, setDeptForm] = useState({ name: '', code: '', description: '', contactPerson: { name: '', phone: '', email: '' } });
+  const [deptForm, setDeptForm] = useState({ name: '', code: '', description: '', status: 'ACTIVE', contactPerson: { name: '', phone: '', email: '' } });
 
   // Category form
   const [catModal, setCatModal] = useState(false);
   const [editingCat, setEditingCat] = useState(null);
-  const [catForm, setCatForm] = useState({ name: '', nameHi: '', department: '', defaultPriority: 'MEDIUM', description: '' });
+  const [catForm, setCatForm] = useState({ name: '', nameHi: '', department: '', defaultPriority: 'MEDIUM', description: '', isActive: true });
 
   // Fetch departments
   const { data: departments, isLoading: deptsLoading } = useQuery({
@@ -63,6 +61,36 @@ export default function DepartmentCategory() {
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to update department'),
   });
 
+  const deleteDeptMutation = useMutation({
+    mutationFn: (id) => mastersAPI.deleteDepartment(id),
+    onSuccess: () => {
+      toast.success('Department deleted');
+      queryClient.invalidateQueries(['all-departments', eventId]);
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to delete department'),
+  });
+
+  const deleteCatMutation = useMutation({
+    mutationFn: (id) => mastersAPI.deleteCategory(id),
+    onSuccess: () => {
+      toast.success('Category deleted');
+      queryClient.invalidateQueries(['all-categories', eventId]);
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to delete category'),
+  });
+
+  const toggleCatMutation = useMutation({
+    mutationFn: ({ id, isActive }) => mastersAPI.updateCategory(id, { isActive }),
+    onSuccess: () => queryClient.invalidateQueries(['all-categories', eventId]),
+    onError: () => toast.error('Failed to change category status'),
+  });
+
+  const toggleDeptMutation = useMutation({
+    mutationFn: ({ id, status }) => mastersAPI.updateDepartment(id, { status }),
+    onSuccess: () => queryClient.invalidateQueries(['all-departments', eventId]),
+    onError: () => toast.error('Failed to change department status'),
+  });
+
   // Category mutations
   const createCatMutation = useMutation({
     mutationFn: (data) => mastersAPI.createCategory(data),
@@ -87,12 +115,12 @@ export default function DepartmentCategory() {
   });
 
   const resetDeptForm = () => {
-    setDeptForm({ name: '', code: '', description: '', contactPerson: { name: '', phone: '', email: '' } });
+    setDeptForm({ name: '', code: '', description: '', status: 'ACTIVE', contactPerson: { name: '', phone: '', email: '' } });
     setEditingDept(null);
   };
 
   const resetCatForm = () => {
-    setCatForm({ name: '', nameHi: '', department: '', defaultPriority: 'MEDIUM', description: '' });
+    setCatForm({ name: '', nameHi: '', department: '', defaultPriority: 'MEDIUM', description: '', isActive: true });
     setEditingCat(null);
   };
 
@@ -103,6 +131,7 @@ export default function DepartmentCategory() {
         name: dept.name || '',
         code: dept.code || '',
         description: dept.description || '',
+        status: dept.status || 'ACTIVE',
         contactPerson: {
           name: dept.contactPerson?.name || '',
           phone: dept.contactPerson?.phone || '',
@@ -124,12 +153,25 @@ export default function DepartmentCategory() {
         department: cat.department?._id || cat.department || '',
         defaultPriority: cat.defaultPriority || 'MEDIUM',
         description: cat.description || '',
+        isActive: cat.isActive !== false,
       });
     } else {
       resetCatForm();
       if (deptId) setCatForm(prev => ({ ...prev, department: deptId }));
     }
     setCatModal(true);
+  };
+
+  const handleDeleteDept = (dept) => {
+    if (window.confirm(`Delete department "${dept.name}"?\n\nDepartments with linked users or categories cannot be deleted — deactivate them instead.`)) {
+      deleteDeptMutation.mutate(dept._id);
+    }
+  };
+
+  const handleDeleteCat = (cat) => {
+    if (window.confirm(`Delete category "${cat.name}"?`)) {
+      deleteCatMutation.mutate(cat._id);
+    }
   };
 
   const handleDeptSubmit = (e) => {
@@ -215,9 +257,98 @@ export default function DepartmentCategory() {
     {
       header: 'Actions',
       cell: (row) => canManage ? (
-        <button onClick={() => openCatModal(row)} className="p-1 text-gray-400 hover:text-primary-600">
-          <FiEdit2 size={16} />
+        <div className="flex items-center gap-1">
+          <button onClick={() => openCatModal(row)} className="p-1 text-gray-400 hover:text-primary-600" title="Edit">
+            <FiEdit2 size={16} />
+          </button>
+          <button
+            onClick={() => toggleCatMutation.mutate({ id: row._id, isActive: !row.isActive })}
+            className={`p-1 ${row.isActive ? 'text-green-500 hover:text-gray-500' : 'text-gray-400 hover:text-green-600'}`}
+            title={row.isActive ? 'Deactivate' : 'Activate'}
+          >
+            <FiCheck size={16} />
+          </button>
+          <button onClick={() => handleDeleteCat(row)} className="p-1 text-gray-400 hover:text-red-600" title="Delete">
+            <FiTrash2 size={16} />
+          </button>
+        </div>
+      ) : null,
+      sortable: false,
+    },
+  ];
+
+  // DataTable columns for departments
+  const departmentColumns = [
+    {
+      header: 'Department',
+      accessorKey: 'name',
+      cell: (row) => (
+        <div>
+          <div className="font-semibold text-gray-800">{row.name}</div>
+          {row.description && <div className="text-xs text-gray-500 max-w-xs truncate">{row.description}</div>}
+        </div>
+      ),
+    },
+    {
+      header: 'Code',
+      accessorKey: 'code',
+      cell: (row) => <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">{row.code}</span>,
+    },
+    {
+      header: 'Categories',
+      accessorKey: '_id',
+      exportValue: (row) => (catsByDept[row._id] || []).length,
+      cell: (row) => (
+        <button
+          onClick={() => { setActiveTab('categories'); }}
+          className="text-sm text-primary-600 hover:underline"
+          title="View categories"
+        >
+          {(catsByDept[row._id] || []).length} categories
         </button>
+      ),
+    },
+    {
+      header: 'Contact Person',
+      accessorKey: 'contactPerson',
+      exportValue: (row) => row.contactPerson?.name || '',
+      cell: (row) => row.contactPerson?.name ? (
+        <div className="text-sm">
+          <div>{row.contactPerson.name}</div>
+          <div className="text-xs text-gray-500">{row.contactPerson.phone || row.contactPerson.email || ''}</div>
+        </div>
+      ) : <span className="text-gray-400">-</span>,
+    },
+    {
+      header: 'Status',
+      accessorKey: 'status',
+      cell: (row) => (
+        <span className={`text-xs px-2 py-0.5 rounded ${row.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+          {row.status}
+        </span>
+      ),
+    },
+    {
+      header: 'Actions',
+      cell: (row) => canManage ? (
+        <div className="flex items-center gap-1">
+          <button onClick={() => openDeptModal(row)} className="p-1 text-gray-400 hover:text-primary-600" title="Edit">
+            <FiEdit2 size={16} />
+          </button>
+          <button onClick={() => openCatModal(null, row._id)} className="p-1 text-gray-400 hover:text-green-600" title="Add category">
+            <FiPlus size={16} />
+          </button>
+          <button
+            onClick={() => toggleDeptMutation.mutate({ id: row._id, status: row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}
+            className={`p-1 ${row.status === 'ACTIVE' ? 'text-green-500 hover:text-gray-500' : 'text-gray-400 hover:text-green-600'}`}
+            title={row.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+          >
+            <FiCheck size={16} />
+          </button>
+          <button onClick={() => handleDeleteDept(row)} className="p-1 text-gray-400 hover:text-red-600" title="Delete">
+            <FiTrash2 size={16} />
+          </button>
+        </div>
       ) : null,
       sortable: false,
     },
@@ -260,86 +391,13 @@ export default function DepartmentCategory() {
             </button>
           )}
 
-          {deptsLoading ? (
-            <div className="flex justify-center py-8"><div className="animate-spin h-8 w-8 border-2 border-primary-600 rounded-full border-t-transparent" /></div>
-          ) : !departments?.length ? (
-            <div className="card text-center py-12 text-gray-500">
-              <FiBriefcase size={40} className="mx-auto mb-3 text-gray-300" />
-              <p>No departments yet. Create your first department to get started.</p>
-            </div>
-          ) : (
-            <div className="grid gap-3">
-              {departments.map(dept => {
-                const deptCats = catsByDept[dept._id] || [];
-                const isExpanded = expandedDept === dept._id;
-                return (
-                  <div key={dept._id} className="card">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center flex-1">
-                        <button onClick={() => setExpandedDept(isExpanded ? null : dept._id)} className="mr-3 text-gray-400 hover:text-gray-600">
-                          {isExpanded ? <FiChevronDown size={20} /> : <FiChevronRight size={20} />}
-                        </button>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-semibold text-gray-800">{dept.name}</h3>
-                            <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">{dept.code}</span>
-                            <span className={`text-xs px-2 py-0.5 rounded ${dept.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                              {dept.status}
-                            </span>
-                          </div>
-                          <p className="text-xs text-gray-500 mt-0.5">
-                            {deptCats.length} categories
-                            {dept.contactPerson?.name && ` · Contact: ${dept.contactPerson.name}`}
-                          </p>
-                        </div>
-                      </div>
-                      {canManage && (
-                        <div className="flex items-center gap-2">
-                          <button onClick={() => openDeptModal(dept)} className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded" title="Edit">
-                            <FiEdit2 size={16} />
-                          </button>
-                          <button onClick={() => openCatModal(null, dept._id)} className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded" title="Add category">
-                            <FiPlus size={16} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                    {/* Expanded categories */}
-                    {isExpanded && (
-                      <div className="mt-3 pt-3 border-t">
-                        {deptCats.length === 0 ? (
-                          <p className="text-sm text-gray-400 italic py-2">No categories yet</p>
-                        ) : (
-                          <div className="space-y-1.5">
-                            {deptCats.map(cat => (
-                              <div key={cat._id} className="flex items-center justify-between bg-gray-50 rounded px-3 py-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm font-medium text-gray-700">{cat.name}</span>
-                                  {cat.nameHi && <span className="text-xs text-gray-400">({cat.nameHi})</span>}
-                                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-                                    cat.defaultPriority === 'CRITICAL' ? 'bg-red-100 text-red-700' :
-                                    cat.defaultPriority === 'HIGH' ? 'bg-orange-100 text-orange-700' :
-                                    cat.defaultPriority === 'LOW' ? 'bg-gray-100 text-gray-600' :
-                                    'bg-yellow-100 text-yellow-700'
-                                  }`}>{cat.defaultPriority}</span>
-                                  {!cat.isActive && <span className="text-[10px] text-gray-400">inactive</span>}
-                                </div>
-                                {canManage && (
-                                  <button onClick={() => openCatModal(cat)} className="p-1 text-gray-400 hover:text-primary-600">
-                                    <FiEdit2 size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <DataTable
+            columns={departmentColumns}
+            data={departments || []}
+            isLoading={deptsLoading}
+            title="Departments"
+            emptyMessage="No departments yet. Create your first department to get started."
+          />
         </div>
       )}
 
@@ -356,8 +414,7 @@ export default function DepartmentCategory() {
             columns={categoryColumns}
             data={categories || []}
             isLoading={catsLoading}
-            onSearch={() => {}}
-            enablePagination={false}
+            title="Categories"
             emptyMessage="No categories yet. Create departments first, then add categories."
           />
         </div>
@@ -388,6 +445,14 @@ export default function DepartmentCategory() {
                 <label className="label">Description</label>
                 <textarea className="input" rows={2} placeholder="Brief description..."
                   value={deptForm.description} onChange={(e) => setDeptForm({...deptForm, description: e.target.value})} />
+              </div>
+              <div>
+                <label className="label">Status</label>
+                <select className="input" value={deptForm.status}
+                  onChange={(e) => setDeptForm({...deptForm, status: e.target.value})}>
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                </select>
               </div>
               <div className="border-t pt-4">
                 <p className="text-sm font-medium text-gray-700 mb-3">Contact Person (optional)</p>
@@ -455,6 +520,11 @@ export default function DepartmentCategory() {
                 <textarea className="input" rows={2} placeholder="Category description..."
                   value={catForm.description} onChange={(e) => setCatForm({...catForm, description: e.target.value})} />
               </div>
+              <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                <input type="checkbox" className="rounded text-primary-600" checked={catForm.isActive}
+                  onChange={(e) => setCatForm({...catForm, isActive: e.target.checked})} />
+                Active (visible in complaint registration dropdowns)
+              </label>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => { setCatModal(false); resetCatForm(); }} className="flex-1 btn-secondary">Cancel</button>
                 <button type="submit" disabled={createCatMutation.isPending || updateCatMutation.isPending} className="flex-1 btn-primary flex items-center justify-center">

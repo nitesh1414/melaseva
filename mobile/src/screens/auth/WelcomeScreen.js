@@ -4,19 +4,27 @@ import {
   SafeAreaView, StatusBar,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../i18n';
+import LanguageSelector from '../../components/LanguageSelector';
 
 export default function WelcomeScreen({ navigation }) {
+  const { t } = useLanguage();
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#1d4ed8" />
+
+      {/* Language switcher */}
+      <View style={{ position: 'absolute', top: 40, right: 16, zIndex: 10 }}>
+        <LanguageSelector color="#fff" showLabel />
+      </View>
 
       {/* Hero Section */}
       <View style={styles.hero}>
         <View style={styles.logoCircle}>
           <Ionicons name="flash" size={48} color="#fff" />
         </View>
-        <Text style={styles.appName}>Mela Seva</Text>
-        <Text style={styles.tagline}>Smart Asset & Complaint Management</Text>
+        <Text style={styles.appName}>{t('appName')}</Text>
+        <Text style={styles.tagline}>{t('tagline')}</Text>
       </View>
 
       {/* Options */}
@@ -49,7 +57,7 @@ export default function WelcomeScreen({ navigation }) {
             <Ionicons name="lock-closed" size={28} color="#fff" />
           </View>
           <View style={styles.btnTextWrap}>
-            <Text style={styles.staffBtnTitle}>Staff Login</Text>
+            <Text style={styles.staffBtnTitle}>{t('staffLoginBtn')}</Text>
             <Text style={styles.staffBtnSubtitle}>
               Officers, field staff & surveyors
             </Text>

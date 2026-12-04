@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, StyleSheet,
   RefreshControl, ActivityIndicator, Alert,
@@ -6,8 +6,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
 
 export default function SurveyorDashboard({ navigation }) {
+  const { t } = useLanguage();
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -37,24 +39,43 @@ export default function SurveyorDashboard({ navigation }) {
     fetchAssets();
   };
 
-  const renderAsset = ({ item }) => (
-    <TouchableOpacity
-      style={styles.card}
-      onPress={() => navigation.navigate('AssetInfo', { asset: item })}
-    >
-      <View style={styles.cardHeader}>
-        <Ionicons name="cube" size={24} color="#1d4ed8" />
-        <View style={[styles.badge, { backgroundColor: item.status === 'ACTIVE' ? '#22c55e' : '#f59e0b' }]}>
-          <Text style={styles.badgeText}>{item.status}</Text>
+  const renderAsset = ({ item }) => {
+    const gisTagged = item.gisTag?.tagged || item.location?.coordinates?.length === 2;
+    return (
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => navigation.navigate('AssetInfo', { asset: item })}
+      >
+        <View style={styles.cardHeader}>
+          <Ionicons name="cube" size={24} color="#1d4ed8" />
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={[styles.badge, { backgroundColor: gisTagged ? '#dcfce7' : '#fef3c7' }]}>
+              <Text style={[styles.badgeText, { color: gisTagged ? '#166534' : '#92400e' }]}>
+                {gisTagged ? t('gisTagged') : t('gisPending')}
+              </Text>
+            </View>
+            <View style={[styles.badge, { backgroundColor: item.status === 'ACTIVE' ? '#22c55e' : '#f59e0b' }]}>
+              <Text style={styles.badgeText}>{item.status}</Text>
+            </View>
+          </View>
         </View>
-      </View>
-      <Text style={styles.assetName} numberOfLines={1}>{item.name || item.assetType}</Text>
-      <Text style={styles.assetType}>{item.assetType}</Text>
-      {item.description && (
-        <Text style={styles.assetDesc} numberOfLines={2}>{item.description}</Text>
-      )}
-    </TouchableOpacity>
-  );
+        <Text style={styles.assetName} numberOfLines={1}>{item.name || item.assetType}</Text>
+        <Text style={styles.assetType}>{item.assetId} · {item.assetType}</Text>
+        {item.description && (
+          <Text style={styles.assetDesc} numberOfLines={2}>{item.description}</Text>
+        )}
+        {!gisTagged && (
+          <TouchableOpacity
+            style={styles.gisBtn}
+            onPress={() => navigation.navigate('GISTag', { assetId: item._id })}
+          >
+            <Ionicons name="location" size={15} color="#fff" />
+            <Text style={styles.gisBtnText}>{t('gisTagAsset')}</Text>
+          </TouchableOpacity>
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
     return (
@@ -75,7 +96,7 @@ export default function SurveyorDashboard({ navigation }) {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="cube-outline" size={48} color="#94a3b8" />
-            <Text style={styles.emptyText}>No assets found</Text>
+            <Text style={styles.emptyText}>{t('noAssets')}</Text>
           </View>
         }
       />
@@ -117,6 +138,11 @@ const styles = StyleSheet.create({
   assetDesc: { fontSize: 13, color: '#94a3b8' },
   empty: { alignItems: 'center', paddingTop: 60 },
   emptyText: { color: '#94a3b8', marginTop: 12, fontSize: 16 },
+  gisBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: '#16a34a', borderRadius: 8, paddingVertical: 8, marginTop: 10,
+  },
+  gisBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   fabContainer: { position: 'absolute', bottom: 24, right: 24, gap: 12 },
   fab: {
     width: 56, height: 56, borderRadius: 28,

@@ -14,10 +14,13 @@ export default function UserList() {
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [createdCreds, setCreatedCreds] = useState(null);
   const [filters, setFilters] = useState({ page: 1, limit: 20, search: '', role: '', department: '' });
-  const [formData, setFormData] = useState({
-    name: '', mobile: '', email: '', password: 'Mela@123', role: 'FIELD_STAFF', department: '', employeeId: '',
-  });
+  const emptyForm = {
+    name: '', mobile: '', email: '', loginId: '', password: 'Mela@123',
+    role: 'FIELD_STAFF', department: '', category: '', employeeId: '', status: 'ACTIVE',
+  };
+  const [formData, setFormData] = useState({ ...emptyForm });
 
   const { data, isLoading } = useQuery({
     queryKey: ['users', eventId, filters],
@@ -31,11 +34,20 @@ export default function UserList() {
     enabled: !!eventId,
   });
 
+  // Categories of the selected department (master entries)
+  const { data: deptCategories } = useQuery({
+    queryKey: ['dept-categories', eventId, formData.department],
+    queryFn: () => mastersAPI.listCategories({ event: eventId, department: formData.department }).then(res => res.data.data),
+    enabled: !!eventId && !!formData.department,
+  });
+
   const createMutation = useMutation({
     mutationFn: (data) => userAPI.create({ ...data, event: eventId }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       toast.success('User created successfully');
       closeModal();
+      // Show the mobile-app credentials so the admin can share them
+      if (res.data?.credentials) setCreatedCreds(res.data.credentials);
       queryClient.invalidateQueries(['users', eventId]);
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to create user'),
@@ -69,7 +81,7 @@ export default function UserList() {
 
   const openCreateModal = () => {
     setEditingUser(null);
-    setFormData({ name: '', mobile: '', email: '', password: 'Mela@123', role: 'FIELD_STAFF', department: '', employeeId: '' });
+    setFormData({ ...emptyForm });
     setShowModal(true);
   };
 
@@ -79,12 +91,27 @@ export default function UserList() {
       name: u.name || '',
       mobile: u.mobile || '',
       email: u.email || '',
+      loginId: u.loginId || '',
       password: '',
       role: u.role || 'FIELD_STAFF',
       department: u.department?._id || u.department || '',
+      category: u.category?._id || u.category || '',
       employeeId: u.employeeId || '',
+      status: u.status || 'ACTIVE',
     });
     setShowModal(true);
+  };
+
+  const generatePassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#';
+    let pw = '';
+    for (let i = 0; i < 10; i++) pw += chars[Math.floor(Math.random() * chars.length)];
+    setFormData(prev => ({ ...prev, password: pw }));
+  };
+
+  const suggestLoginId = () => {
+    const base = (formData.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+    if (base) setFormData(prev => ({ ...prev, loginId: base.substring(0, 20) }));
   };
 
   const closeModal = () => {
@@ -97,17 +124,25 @@ export default function UserList() {
       toast.error('Name and mobile are required');
       return;
     }
-    if (!editingUser && !/^[\d]{10}$/.test(formData.mobile)) {
+    if (!/^[\d]{10}$/.test(formData.mobile)) {
       toast.error('Please enter a valid 10-digit mobile number');
       return;
     }
+    if (formData.loginId && !/^[a-zA-Z0-9._-]{3,}$/.test(formData.loginId)) {
+      toast.error('Login ID must be at least 3 characters (letters, numbers, . _ -)');
+      return;
+    }
+    if (!editingUser && formData.password && formData.password.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
 
+    const payload = { ...formData, loginId: formData.loginId || undefined };
     if (editingUser) {
-      const updateData = { ...formData };
-      if (!updateData.password) delete updateData.password;
-      updateMutation.mutate({ id: editingUser._id, data: updateData });
+      if (!payload.password) delete payload.password;
+      updateMutation.mutate({ id: editingUser._id, data: payload });
     } else {
-      createMutation.mutate(formData);
+      createMutation.mutate(payload);
     }
   };
 
@@ -121,6 +156,13 @@ export default function UserList() {
           <div className="text-xs text-gray-500">{row.employeeId || '-'}</div>
         </div>
       ),
+    },
+    {
+      header: 'Login ID',
+      accessorKey: 'loginId',
+      cell: (row) => row.loginId
+        ? <span className="font-mono text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">{row.loginId}</span>
+        : <span className="text-gray-400 text-xs">-</span>,
     },
     {
       header: 'Mobile',
@@ -144,6 +186,11 @@ export default function UserList() {
       header: 'Department',
       accessorKey: 'department',
       cell: (row) => row.department?.name || '-',
+    },
+    {
+      header: 'Category',
+      accessorKey: 'category',
+      cell: (row) => row.category?.name || '-',
     },
     {
       header: 'Status',
@@ -271,6 +318,48 @@ export default function UserList() {
                   placeholder="Employee ID"
                 />
               </div>
+
+              {/* Mobile app login credentials */}
+              <div className="border rounded-lg p-3 bg-blue-50/50 space-y-3">
+                <p className="text-xs font-semibold text-blue-800 uppercase tracking-wide">📱 Mobile App Login Credentials</p>
+                <div>
+                  <label className="label">Login ID {editingUser ? '' : '(auto-generated if blank)'}</label>
+                  <div className="flex gap-2">
+                    <input
+                      className="input flex-1 font-mono"
+                      value={formData.loginId}
+                      onChange={(e) => setFormData({...formData, loginId: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '')})}
+                      placeholder="e.g. rahul.verma"
+                    />
+                    {!editingUser && (
+                      <button type="button" onClick={suggestLoginId} className="btn-secondary text-xs px-2" title="Suggest from name">
+                        Suggest
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <label className="label">
+                    {editingUser ? 'New Password (leave blank to keep current)' : 'Password *'}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      className="input flex-1 font-mono"
+                      type="text"
+                      value={formData.password}
+                      onChange={(e) => setFormData({...formData, password: e.target.value})}
+                      placeholder={editingUser ? 'Leave blank to keep current' : 'Default: Mela@123'}
+                    />
+                    <button type="button" onClick={generatePassword} className="btn-secondary text-xs px-2" title="Generate strong password">
+                      Generate
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-gray-500">
+                  The user signs into the mobile app with this Login ID (or mobile number) and password to scan QR codes and GIS-tag assets.
+                </p>
+              </div>
+
               <div>
                 <label className="label">Role *</label>
                 <select
@@ -282,38 +371,82 @@ export default function UserList() {
                 </select>
               </div>
               <div>
-                <label className="label">Department *</label>
+                <label className="label">Department</label>
                 <select
                   className="input"
                   value={formData.department}
-                  onChange={(e) => setFormData({...formData, department: e.target.value})}
+                  onChange={(e) => setFormData({...formData, department: e.target.value, category: ''})}
                 >
                   <option value="">Select Department</option>
                   {(departments || []).map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="label">
-                  {editingUser ? 'New Password (leave blank to keep current)' : 'Password'}
-                </label>
-                <input
+                <label className="label">Category (within department)</label>
+                <select
                   className="input"
-                  type="text"
-                  value={formData.password}
-                  onChange={(e) => setFormData({...formData, password: e.target.value})}
-                  placeholder={editingUser ? 'Leave blank to keep current' : 'Default: Mela@123'}
-                />
+                  value={formData.category}
+                  onChange={(e) => setFormData({...formData, category: e.target.value})}
+                  disabled={!formData.department}
+                >
+                  <option value="">{formData.department ? 'Select Category (optional)' : 'Select a department first'}</option>
+                  {(deptCategories || []).map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                </select>
               </div>
+              {editingUser && (
+                <div>
+                  <label className="label">Status</label>
+                  <select
+                    className="input"
+                    value={formData.status}
+                    onChange={(e) => setFormData({...formData, status: e.target.value})}
+                  >
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                    <option value="SUSPENDED">Suspended</option>
+                  </select>
+                </div>
+              )}
             </div>
             <div className="flex justify-end space-x-2 mt-6">
               <button onClick={closeModal} className="btn-secondary">Cancel</button>
               <button
                 onClick={handleSubmit}
-                disabled={createMutation.isLoading || updateMutation.isLoading || !formData.name || !formData.mobile}
+                disabled={createMutation.isPending || updateMutation.isPending || !formData.name || !formData.mobile}
                 className="btn-primary disabled:opacity-50"
               >
-                {(createMutation.isLoading || updateMutation.isLoading) ? 'Saving...' : (editingUser ? 'Update User' : 'Create User')}
+                {(createMutation.isPending || updateMutation.isPending) ? 'Saving...' : (editingUser ? 'Update User' : 'Create User')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Credentials handover modal (after create) */}
+      {createdCreds && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-lg font-bold">✅ User Created</h3>
+              <button onClick={() => setCreatedCreds(null)} className="text-gray-400 hover:text-gray-600"><FiX size={20} /></button>
+            </div>
+            <p className="text-sm text-gray-600 mb-4">Share these mobile-app login credentials with the user:</p>
+            <div className="bg-gray-50 rounded-lg p-4 space-y-2 font-mono text-sm">
+              <div className="flex justify-between"><span className="text-gray-500">Login ID:</span><span className="font-bold text-blue-700">{createdCreds.loginId}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Mobile:</span><span>{createdCreds.mobile}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Password:</span><span className="font-bold">{createdCreds.password}</span></div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(`Mela Seva App Login\nLogin ID: ${createdCreds.loginId}\nMobile: ${createdCreds.mobile}\nPassword: ${createdCreds.password}`);
+                  toast.success('Credentials copied');
+                }}
+                className="btn-secondary flex-1 text-sm"
+              >
+                Copy
+              </button>
+              <button onClick={() => setCreatedCreds(null)} className="btn-primary flex-1 text-sm">Done</button>
             </div>
           </div>
         </div>

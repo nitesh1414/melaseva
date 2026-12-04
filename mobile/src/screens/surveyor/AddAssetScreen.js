@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   Alert, ScrollView, ActivityIndicator,
@@ -6,41 +6,59 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
+import LanguageSelector from '../../components/LanguageSelector';
 
-const ASSET_TYPES = [
-  'Light Pole', 'Water Tap', 'Toilet', 'Medical Post',
-  'Emergency Station', 'Sign Board', 'Gate/Entry', 'Parking',
-  'Food Stall', 'Generator', 'Other',
-];
+const FALLBACK_TYPES = ['Light Pole', 'Water Tap', 'Toilet', 'Medical Post', 'Emergency Station', 'Sign Board', 'Gate/Entry', 'Parking', 'Generator', 'Other'];
 
 export default function AddAssetScreen({ navigation }) {
+  const { t } = useLanguage();
   const [name, setName] = useState('');
-  const [assetType, setAssetType] = useState('Light Pole');
+  const [assetType, setAssetType] = useState('');
+  const [assetNumber, setAssetNumber] = useState('');
   const [description, setDescription] = useState('');
-  const [qrCode, setQrCode] = useState('');
-  const [location, setLocation] = useState(null);
+  const [coords, setCoords] = useState(null);
+  const [accuracy, setAccuracy] = useState(null);
   const [loading, setLoading] = useState(false);
   const [fetchingLocation, setFetchingLocation] = useState(false);
+  const [types, setTypes] = useState(FALLBACK_TYPES);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: t('addAsset'),
+      headerRight: () => <LanguageSelector color="#fff" />,
+    });
+  }, [navigation, t]);
+
+  // Asset types from Master Data
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await api.get('/masters/public/entries', { params: { type: 'ASSET_TYPE' } });
+        if (res.data.success && res.data.data?.length) {
+          const names = res.data.data.map(e => e.name);
+          setTypes(names);
+          setAssetType(names[0]);
+          return;
+        }
+      } catch (e) { /* fallback below */ }
+      setAssetType(FALLBACK_TYPES[0]);
+    })();
+  }, []);
 
   const getCurrentLocation = async () => {
     setFetchingLocation(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission required', 'Location permission is needed to tag the asset.');
+        Alert.alert(t('error'), 'Location permission is needed to tag the asset.');
         return;
       }
-
-      const loc = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
-      setLocation({
-        type: 'Point',
-        coordinates: [loc.coords.longitude, loc.coords.latitude],
-        address: `${loc.coords.latitude.toFixed(6)}, ${loc.coords.longitude.toFixed(6)}`,
-      });
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      setCoords({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+      setAccuracy(loc.coords.accuracy);
     } catch (error) {
-      Alert.alert('Error', 'Failed to get current location');
+      Alert.alert(t('error'), 'Failed to get current location');
     } finally {
       setFetchingLocation(false);
     }
@@ -48,40 +66,46 @@ export default function AddAssetScreen({ navigation }) {
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      Alert.alert('Error', 'Please enter asset name');
+      Alert.alert(t('error'), `${t('assetName')} *`);
       return;
     }
-    if (!location) {
-      Alert.alert('Error', 'Please capture the asset location');
+    if (!assetType) {
+      Alert.alert(t('error'), `${t('assetType')} *`);
       return;
     }
 
     setLoading(true);
     try {
+      // Backend auto-generates assetNumber + QR; event comes from the logged-in user
       const response = await api.post('/assets', {
-        name,
+        name: name.trim(),
         assetType,
-        description,
-        qrCode: qrCode || undefined,
-        location,
+        assetNumber: assetNumber.trim() || undefined,
+        description: description.trim() || undefined,
+        latitude: coords?.latitude,
+        longitude: coords?.longitude,
+        gpsAccuracy: accuracy || undefined,
       });
 
       if (response.data.success) {
-        Alert.alert('Success', 'Asset added successfully', [
-          { text: 'OK', onPress: () => navigation.goBack() },
-        ]);
+        const qr = response.data.qrCode;
+        Alert.alert(
+          t('success'),
+          `${t('addAsset')} ✅\n${response.data.data.assetId}${qr ? `\nQR: ${qr.code}` : ''}\n\n${qr ? 'Print the QR from the web portal, paste it on the asset, then scan it to GIS-tag.' : ''}`,
+          [{ text: 'OK', onPress: () => navigation.goBack() }]
+        );
       }
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to add asset');
+      Alert.alert(t('error'), error.response?.data?.message || 'Failed to add asset');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.section}>
-        <Text style={styles.label}>Asset Name *</Text>
+        <Text style={styles.label}>{t('assetName')} *</Text>
         <TextInput
           style={styles.input}
           placeholder="e.g., Light Pole #42"
@@ -92,9 +116,9 @@ export default function AddAssetScreen({ navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Asset Type *</Text>
+        <Text style={styles.label}>{t('assetType')} *</Text>
         <View style={styles.typeGrid}>
-          {ASSET_TYPES.map((type) => (
+          {types.map((type) => (
             <TouchableOpacity
               key={type}
               style={[styles.typeChip, assetType === type && styles.typeChipActive]}
@@ -109,7 +133,18 @@ export default function AddAssetScreen({ navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Description</Text>
+        <Text style={styles.label}>Asset Number</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Auto-generated if blank"
+          value={assetNumber}
+          onChangeText={setAssetNumber}
+          placeholderTextColor="#94a3b8"
+        />
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.label}>{t('description')}</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
           placeholder="Additional details about the asset..."
@@ -123,25 +158,17 @@ export default function AddAssetScreen({ navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>QR Code (optional)</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Scan or enter QR code"
-          value={qrCode}
-          onChangeText={setQrCode}
-          placeholderTextColor="#94a3b8"
-        />
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>Location *</Text>
-        {location ? (
+        <Text style={styles.label}>{t('location')} (optional — can GIS-tag later by scanning QR)</Text>
+        {coords ? (
           <View style={styles.locationBox}>
             <Ionicons name="location" size={20} color="#22c55e" />
-            <Text style={styles.locationText}>{location.address}</Text>
+            <Text style={styles.locationText}>
+              {coords.latitude.toFixed(6)}, {coords.longitude.toFixed(6)}
+              {accuracy != null ? ` (±${Math.round(accuracy)}m)` : ''}
+            </Text>
           </View>
         ) : (
-          <Text style={styles.locationHint}>No location captured yet</Text>
+          <Text style={styles.locationHint}>{t('noLocation')}</Text>
         )}
         <TouchableOpacity
           style={styles.locationBtn}
@@ -154,11 +181,18 @@ export default function AddAssetScreen({ navigation }) {
             <>
               <Ionicons name="navigate" size={18} color="#1d4ed8" />
               <Text style={styles.locationBtnText}>
-                {location ? 'Update Location' : 'Capture Current Location'}
+                {coords ? t('updateLocation') : t('captureLocation')}
               </Text>
             </>
           )}
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.noteBox}>
+        <Ionicons name="qr-code" size={18} color="#1d4ed8" />
+        <Text style={styles.noteText}>
+          QR code is generated automatically after saving. Print &amp; paste it on the asset, then scan it to add the GIS tag.
+        </Text>
       </View>
 
       <TouchableOpacity
@@ -169,9 +203,10 @@ export default function AddAssetScreen({ navigation }) {
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.submitBtnText}>Add Asset</Text>
+          <Text style={styles.submitBtnText}>{t('addAsset')}</Text>
         )}
       </TouchableOpacity>
+      <View style={{ height: 24 }} />
     </ScrollView>
   );
 }
@@ -205,9 +240,14 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#eff6ff',
   },
   locationBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  noteBox: {
+    flexDirection: 'row', gap: 10, backgroundColor: '#eff6ff',
+    borderRadius: 12, padding: 14, marginBottom: 12, alignItems: 'flex-start',
+  },
+  noteText: { flex: 1, fontSize: 12, color: '#1e40af', lineHeight: 18 },
   submitBtn: {
     backgroundColor: '#1d4ed8', borderRadius: 12, paddingVertical: 16,
-    alignItems: 'center', marginTop: 8, marginBottom: 24,
+    alignItems: 'center', marginTop: 4,
   },
   submitBtnText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
   disabledBtn: { opacity: 0.7 },

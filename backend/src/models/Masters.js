@@ -162,7 +162,7 @@ const auditLogSchema = new mongoose.Schema({
       'USER', 'EVENT', 'DEPARTMENT', 'ASSET', 'COMPLAINT',
       'FACILITY', 'QR_CODE', 'COMPLAINT_CATEGORY', 'SLA_RULE',
       'FEEDBACK', 'NOTIFICATION', 'SMS', 'SYSTEM', 'ZONE',
-      'SECTOR', 'ROAD',
+      'SECTOR', 'ROAD', 'MASTER',
     ],
   },
   recordId: {

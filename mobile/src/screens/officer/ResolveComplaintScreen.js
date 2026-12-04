@@ -6,8 +6,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
 
 export default function ResolveComplaintScreen({ route, navigation }) {
+  const { t } = useLanguage();
   const { complaint } = route.params;
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [images, setImages] = useState([]);
@@ -16,7 +18,7 @@ export default function ResolveComplaintScreen({ route, navigation }) {
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission required', 'Camera roll permission is needed to attach photos.');
+      Alert.alert(t('permissionRequired'), t('cameraRollPermission'));
       return;
     }
 
@@ -35,7 +37,7 @@ export default function ResolveComplaintScreen({ route, navigation }) {
   const takePhoto = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission required', 'Camera permission is needed to take photos.');
+      Alert.alert(t('permissionRequired'), t('cameraPermissionNeeded'));
       return;
     }
 
@@ -50,7 +52,7 @@ export default function ResolveComplaintScreen({ route, navigation }) {
 
   const handleResolve = async () => {
     if (!resolutionNotes.trim()) {
-      Alert.alert('Error', 'Please provide resolution notes');
+      Alert.alert(t('error'), t('provideResolutionNotes'));
       return;
     }
 
@@ -62,12 +64,12 @@ export default function ResolveComplaintScreen({ route, navigation }) {
       });
 
       if (response.data.success) {
-        Alert.alert('Success', 'Complaint resolved successfully', [
-          { text: 'OK', onPress: () => navigation.goBack() },
+        Alert.alert(t('success'), t('complaintResolved'), [
+          { text: t('ok'), onPress: () => navigation.goBack() },
         ]);
       }
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to resolve complaint');
+      Alert.alert(t('error'), error.response?.data?.message || t('failedResolve'));
     } finally {
       setLoading(false);
     }
@@ -81,10 +83,10 @@ export default function ResolveComplaintScreen({ route, navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Resolution Notes *</Text>
+        <Text style={styles.label}>{t('resolutionNotesRequired')}</Text>
         <TextInput
           style={styles.textInput}
-          placeholder="Describe what was done to resolve this complaint..."
+          placeholder={t('resolutionNotesPlaceholder')}
           value={resolutionNotes}
           onChangeText={setResolutionNotes}
           multiline
@@ -95,22 +97,22 @@ export default function ResolveComplaintScreen({ route, navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Attach Photos (optional)</Text>
+        <Text style={styles.label}>{t('attachPhotosOptional')}</Text>
         <View style={styles.photoActions}>
           <TouchableOpacity style={styles.photoBtn} onPress={takePhoto}>
             <Ionicons name="camera" size={24} color="#1d4ed8" />
-            <Text style={styles.photoBtnText}>Camera</Text>
+            <Text style={styles.photoBtnText}>{t('camera')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.photoBtn} onPress={pickImage}>
             <Ionicons name="images" size={24} color="#1d4ed8" />
-            <Text style={styles.photoBtnText}>Gallery</Text>
+            <Text style={styles.photoBtnText}>{t('gallery')}</Text>
           </TouchableOpacity>
         </View>
         {images.length > 0 && (
           <View style={styles.imageRow}>
             {images.map((img, index) => (
               <View key={index} style={styles.imageContainer}>
-                <Text style={styles.imagePreview}>📷 Photo {index + 1}</Text>
+                <Text style={styles.imagePreview}>📷 {t('photo')} {index + 1}</Text>
               </View>
             ))}
           </View>
@@ -125,7 +127,7 @@ export default function ResolveComplaintScreen({ route, navigation }) {
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.resolveBtnText}>Mark as Resolved</Text>
+          <Text style={styles.resolveBtnText}>{t('markAsResolved')}</Text>
         )}
       </TouchableOpacity>
     </ScrollView>

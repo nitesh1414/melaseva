@@ -20,10 +20,9 @@ export default function GoogleTranslator() {
   const { currentLanguage, changeLanguage, isLoading } = useGoogleTranslate();
 
   const handleLanguageChange = (langCode) => {
+    // Applies whole-page Google translation live (widget) with reload fallback
     changeLanguage(langCode);
     setIsOpen(false);
-    // Reload page to apply translations globally
-    window.location.reload();
   };
 
   const currentLang = languages.find(l => l.code === currentLanguage) || languages[0];

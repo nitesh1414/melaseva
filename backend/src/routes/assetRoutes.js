@@ -5,7 +5,7 @@ const { authorize } = require('../middleware/authorization');
 const { uploadAssetPhoto } = require('../middleware/upload');
 const {
   createAsset, getAssets, getAsset, updateAsset,
-  deleteAsset, getAssetsForMap, getNearbyAssets,
+  deleteAsset, getAssetsForMap, getNearbyAssets, gisTagAsset,
 } = require('../controllers/assetController');
 
 // Public routes
@@ -17,6 +17,7 @@ router.post('/', authenticate, authorize('asset:create'), uploadAssetPhoto, crea
 router.get('/', authenticate, getAssets);
 router.get('/:id', authenticate, getAsset);
 router.put('/:id', authenticate, authorize('asset:update'), uploadAssetPhoto, updateAsset);
+router.put('/:id/gis-tag', authenticate, authorize('asset:update'), gisTagAsset);
 router.delete('/:id', authenticate, authorize('asset:update'), deleteAsset);
 
 module.exports = router;

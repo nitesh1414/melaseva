@@ -2,26 +2,61 @@ const Asset = require('../models/Asset');
 const QRCode = require('../models/QRCode');
 const { AuditLog } = require('../models/Masters');
 const logger = require('../utils/logger');
-const QRCodeLib = require('qrcode');
-const path = require('path');
-const fs = require('fs');
+const { ensureAssetQR } = require('../utils/qrHelper');
+
+// Extract coordinates from either { latitude, longitude } or a GeoJSON
+// location object { type: 'Point', coordinates: [lng, lat] }
+function extractCoordinates(body) {
+  let lat = body.latitude;
+  let lng = body.longitude;
+  if ((lat === undefined || lng === undefined) && body.location?.coordinates?.length === 2) {
+    [lng, lat] = body.location.coordinates;
+  }
+  lat = parseFloat(lat);
+  lng = parseFloat(lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    return { lat, lng };
+  }
+  return null;
+}
 
 // POST /api/assets - Create asset
+// Flow: register asset (name/type/details, GPS optional) → QR auto-generated →
+// print & paste QR → field user scans QR in mobile app → GIS tag + short address.
 exports.createAsset = async (req, res) => {
   try {
     const {
-      assetType, assetNumber, poleNumber, road, sector, zone,
-      department, event, latitude, longitude, gpsAccuracy,
-      address, description, installationDate, status, metadata,
+      name, assetType, poleNumber, road, sector, zone,
+      department, gpsAccuracy, address, description,
+      installationDate, status, metadata,
     } = req.body;
+    let { assetNumber, event } = req.body;
+
+    // Event falls back to the creator's event
+    event = event || req.user?.event?._id || req.user?.event;
 
     // Validate required fields
-    if (!assetType || !assetNumber || !event) {
+    if (!assetType || !event) {
       return res.status(400).json({
         success: false,
-        message: 'Asset type, asset number, and event are required',
+        message: 'Asset type and event are required',
       });
     }
+
+    const eventObj = await require('../models/Event').findById(event);
+    if (!eventObj) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event ID',
+      });
+    }
+
+    // Auto-generate asset number when not supplied
+    if (!assetNumber || !String(assetNumber).trim()) {
+      const count = await Asset.countDocuments({ event, isDeleted: false });
+      assetNumber = `A-${String(count + 1).padStart(5, '0')}`;
+    }
+    assetNumber = String(assetNumber).trim();
 
     // Check duplicate asset number
     const existing = await Asset.findOne({ assetNumber, event, isDeleted: false });
@@ -33,37 +68,41 @@ exports.createAsset = async (req, res) => {
     }
 
     // Generate unique asset ID
-    const eventObj = await require('../models/Event').findById(event);
-    if (!eventObj) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid event ID',
-      });
-    }
-    const assetId = `${eventObj.code}-${assetType.substring(0, 3).toUpperCase()}-${String(Date.now()).slice(-6)}`;
+    const typePrefix = String(assetType).replace(/[^A-Za-z]/g, '').substring(0, 3).toUpperCase() || 'AST';
+    const assetId = `${eventObj.code}-${typePrefix}-${String(Date.now()).slice(-6)}${Math.floor(Math.random() * 10)}`;
+
+    const coords = extractCoordinates(req.body);
 
     const asset = new Asset({
       assetId,
+      name: name || undefined,
       assetType,
       assetNumber,
       poleNumber,
-      road,
-      sector,
-      zone,
-      department,
+      road: road || undefined,
+      sector: sector || undefined,
+      zone: zone || undefined,
+      department: department || undefined,
       event,
-      location: latitude && longitude ? {
-        type: 'Point',
-        coordinates: [parseFloat(longitude), parseFloat(latitude)],
-      } : undefined,
-      gpsAccuracy: gpsAccuracy ? parseFloat(gpsAccuracy) : null,
+      gpsAccuracy: gpsAccuracy ? parseFloat(gpsAccuracy) : undefined,
       address: address || {},
       description,
-      installationDate,
+      installationDate: installationDate || undefined,
       status: status || 'UNVERIFIED',
       metadata: metadata || {},
       createdBy: req.user._id,
     });
+
+    // Location is optional — GIS tag can be added later via mobile scan
+    if (coords) {
+      asset.location = { type: 'Point', coordinates: [coords.lng, coords.lat] };
+      asset.gisTag = {
+        tagged: true,
+        taggedBy: req.user._id,
+        taggedAt: new Date(),
+        address: address?.text || '',
+      };
+    }
 
     // Handle photo upload
     if (req.file) {
@@ -72,32 +111,21 @@ exports.createAsset = async (req, res) => {
         type: 'asset',
         uploadedAt: new Date(),
         uploadedBy: req.user._id,
-        gps: latitude && longitude ? { latitude: parseFloat(latitude), longitude: parseFloat(longitude) } : null,
+        gps: coords ? { latitude: coords.lat, longitude: coords.lng } : null,
       });
     }
 
     await asset.save();
-    await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
 
-    // Auto-generate QR code for the asset
-    const qrCodeData = JSON.stringify({
-      assetId: asset.assetId,
-      id: asset._id.toString(),
-      type: 'ASSET',
-    });
-    
-    const qrCode = new QRCode({
-      code: `QR-${asset.assetId}`,
-      type: 'ASSET',
-      data: qrCodeData,
-      asset: asset._id,
-      event: asset.event,
-      generatedBy: req.user._id,
-    });
-    
-    await qrCode.save();
-    asset.qrCode = { id: qrCode._id, code: qrCode.code };
-    await asset.save();
+    // Auto-generate QR code (image + document) right after save
+    let qrDoc = null;
+    try {
+      qrDoc = await ensureAssetQR(asset, eventObj, req.user._id);
+    } catch (qrError) {
+      logger.error('QR generation after asset create failed:', qrError);
+    }
+
+    await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
 
     await AuditLog.create({
       user: req.user._id,
@@ -105,18 +133,25 @@ exports.createAsset = async (req, res) => {
       module: 'ASSET',
       recordId: asset._id,
       recordModel: 'Asset',
-      description: `Asset ${assetId} created`,
-      event: asset.event,
+      description: `Asset ${assetId} created${qrDoc ? ` with QR ${qrDoc.code}` : ''}`,
+      event: asset.event?._id || asset.event,
       ipAddress: req.ip,
     });
 
     res.status(201).json({
       success: true,
-      message: 'Asset created successfully',
+      message: 'Asset created successfully. QR code generated — print and paste it on the asset, then scan it in the mobile app to add the GIS tag.',
       data: asset,
+      qrCode: qrDoc,
     });
   } catch (error) {
     logger.error('Create asset error:', error);
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: Object.values(error.errors).map(e => e.message).join(', '),
+      });
+    }
     res.status(500).json({
       success: false,
       message: 'Failed to create asset',
@@ -142,8 +177,12 @@ exports.getAssets = async (req, res) => {
     if (sector) query.sector = sector;
     if (road) query.road = road;
 
+    if (req.query.gisTagged === 'true') query['gisTag.tagged'] = true;
+    if (req.query.gisTagged === 'false') query['gisTag.tagged'] = { $ne: true };
+
     if (search) {
       query.$or = [
+        { name: { $regex: search, $options: 'i' } },
         { assetId: { $regex: search, $options: 'i' } },
         { assetNumber: { $regex: search, $options: 'i' } },
         { poleNumber: { $regex: search, $options: 'i' } },
@@ -227,24 +266,33 @@ exports.updateAsset = async (req, res) => {
     }
 
     const previousValue = { ...asset.toObject() };
-    
-    // Update fields
-    const fields = ['assetType', 'assetNumber', 'poleNumber', 'road', 'sector', 
-      'zone', 'department', 'description', 'status', 'metadata'];
-    
+
+    // Update fields (empty strings clear optional refs)
+    const fields = ['name', 'assetType', 'assetNumber', 'poleNumber', 'road', 'sector',
+      'zone', 'department', 'description', 'status', 'metadata', 'address', 'installationDate'];
+    const optionalRefs = ['road', 'sector', 'zone', 'department'];
+
     fields.forEach(field => {
       if (req.body[field] !== undefined) {
-        asset[field] = req.body[field];
+        if (optionalRefs.includes(field) && (req.body[field] === '' || req.body[field] === null)) {
+          asset[field] = undefined;
+        } else {
+          asset[field] = req.body[field];
+        }
       }
     });
 
-    // Update location
-    if (req.body.latitude && req.body.longitude) {
-      asset.location = {
-        type: 'Point',
-        coordinates: [parseFloat(req.body.longitude), parseFloat(req.body.latitude)],
-      };
+    // Update location (accepts lat/lng or GeoJSON location object)
+    const coords = extractCoordinates(req.body);
+    if (coords) {
+      asset.location = { type: 'Point', coordinates: [coords.lng, coords.lat] };
       if (req.body.gpsAccuracy) asset.gpsAccuracy = parseFloat(req.body.gpsAccuracy);
+      asset.gisTag = {
+        tagged: true,
+        taggedBy: req.user._id,
+        taggedAt: new Date(),
+        address: req.body.address?.text || asset.gisTag?.address || '',
+      };
     }
 
     // Handle photo upload
@@ -259,27 +307,18 @@ exports.updateAsset = async (req, res) => {
 
     asset.updatedBy = req.user._id;
     await asset.save();
-    await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
 
-    // Auto-generate QR code for the asset
-    const qrCodeData = JSON.stringify({
-      assetId: asset.assetId,
-      id: asset._id.toString(),
-      type: 'ASSET',
-    });
-    
-    const qrCode = new QRCode({
-      code: `QR-${asset.assetId}`,
-      type: 'ASSET',
-      data: qrCodeData,
-      asset: asset._id,
-      event: asset.event,
-      generatedBy: req.user._id,
-    });
-    
-    await qrCode.save();
-    asset.qrCode = { id: qrCode._id, code: qrCode.code };
-    await asset.save();
+    // Ensure QR exists — never duplicate an existing QR on update
+    if (!asset.qrCode?.id) {
+      try {
+        const eventObj = await require('../models/Event').findById(asset.event?._id || asset.event);
+        await ensureAssetQR(asset, eventObj, req.user._id);
+      } catch (qrError) {
+        logger.error('QR generation after asset update failed:', qrError);
+      }
+    }
+
+    await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
 
     await AuditLog.create({
       user: req.user._id,
@@ -424,5 +463,77 @@ exports.deleteAsset = async (req, res) => {
       success: false,
       message: 'Failed to delete asset',
     });
+  }
+};
+
+// PUT /api/assets/:id/gis-tag
+// Mobile flow: user scans the printed QR → app fetches asset → captures GPS →
+// user types a short address → this endpoint stores the GIS tag.
+exports.gisTagAsset = async (req, res) => {
+  try {
+    const { gpsAccuracy, address } = req.body;
+    const coords = extractCoordinates(req.body);
+
+    if (!coords) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid latitude and longitude are required for GIS tagging',
+      });
+    }
+
+    const asset = await Asset.findById(req.params.id);
+    if (!asset || asset.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Asset not found' });
+    }
+
+    const shortAddress = (address?.text || req.body.shortAddress || '').trim();
+
+    asset.location = { type: 'Point', coordinates: [coords.lng, coords.lat] };
+    if (gpsAccuracy) asset.gpsAccuracy = parseFloat(gpsAccuracy);
+    if (shortAddress) {
+      asset.address = { ...(asset.address?.toObject?.() || asset.address || {}), text: shortAddress };
+    }
+    asset.gisTag = {
+      tagged: true,
+      taggedBy: req.user._id,
+      taggedAt: new Date(),
+      address: shortAddress,
+    };
+    // First-time tagging moves an unverified asset to VERIFIED
+    if (asset.status === 'UNVERIFIED') asset.status = 'VERIFIED';
+    asset.updatedBy = req.user._id;
+    await asset.save();
+
+    // Keep the linked QR's GPS in sync so public scans show the location
+    if (asset.qrCode?.id) {
+      await QRCode.findByIdAndUpdate(asset.qrCode.id, {
+        location: { type: 'Point', coordinates: [coords.lng, coords.lat] },
+        gpsAccuracy: gpsAccuracy ? parseFloat(gpsAccuracy) : undefined,
+        'label.address': shortAddress,
+        updatedBy: req.user._id,
+      });
+    }
+
+    await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
+
+    await AuditLog.create({
+      user: req.user._id,
+      action: 'UPDATE',
+      module: 'ASSET',
+      recordId: asset._id,
+      recordModel: 'Asset',
+      description: `Asset ${asset.assetId} GIS-tagged at ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`,
+      event: asset.event?._id || asset.event,
+      ipAddress: req.ip,
+    });
+
+    res.json({
+      success: true,
+      message: 'GIS tag saved successfully',
+      data: asset,
+    });
+  } catch (error) {
+    logger.error('GIS tag asset error:', error);
+    res.status(500).json({ success: false, message: 'Failed to save GIS tag' });
   }
 };

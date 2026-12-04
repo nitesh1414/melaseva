@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { eventAPI } from '../../services/api';
 import toast from 'react-hot-toast';
-import { FiPlus, FiEdit, FiCalendar, FiMapPin, FiX } from 'react-icons/fi';
+import { FiPlus, FiEdit, FiTrash2, FiCalendar, FiMapPin, FiX } from 'react-icons/fi';
 import DataTable from '../../components/DataTable';
 import LocationPicker from '../../components/LocationPicker';
 
@@ -43,6 +43,21 @@ export default function EventManagement() {
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to update event'),
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => eventAPI.delete(id),
+    onSuccess: () => {
+      toast.success('Event deleted');
+      queryClient.invalidateQueries(['events']);
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to delete event'),
+  });
+
+  const handleDelete = (event) => {
+    if (window.confirm(`Delete event "${event.name}"?\n\nThe event will be archived. Departments, assets and complaints remain in the database for records.`)) {
+      deleteMutation.mutate(event._id);
+    }
+  };
 
   const events = data?.data || [];
 
@@ -87,10 +102,26 @@ export default function EventManagement() {
       toast.error('Name, code, start date and end date are required');
       return;
     }
+    if (new Date(formData.endDate) < new Date(formData.startDate)) {
+      toast.error('End date cannot be before start date');
+      return;
+    }
+    if (!formData.location.latitude || !formData.location.longitude) {
+      toast.error('Please pin the event location on the map');
+      return;
+    }
+    const payload = {
+      ...formData,
+      location: {
+        address: formData.location.address,
+        latitude: parseFloat(formData.location.latitude),
+        longitude: parseFloat(formData.location.longitude),
+      },
+    };
     if (editingEvent) {
-      updateMutation.mutate({ id: editingEvent._id, data: formData });
+      updateMutation.mutate({ id: editingEvent._id, data: payload });
     } else {
-      createMutation.mutate(formData);
+      createMutation.mutate(payload);
     }
   };
 
@@ -155,9 +186,14 @@ export default function EventManagement() {
     {
       header: 'Actions',
       cell: (row) => (
-        <button onClick={() => openEditModal(row)} className="text-blue-600 hover:text-blue-800" title="Edit">
-          <FiEdit size={16} />
-        </button>
+        <div className="flex space-x-2">
+          <button onClick={() => openEditModal(row)} className="text-blue-600 hover:text-blue-800" title="Edit">
+            <FiEdit size={16} />
+          </button>
+          <button onClick={() => handleDelete(row)} className="text-red-600 hover:text-red-800" title="Delete">
+            <FiTrash2 size={16} />
+          </button>
+        </div>
       ),
       sortable: false,
     },
@@ -176,8 +212,7 @@ export default function EventManagement() {
         columns={columns}
         data={events}
         isLoading={isLoading}
-        onSearch={() => {}}
-        enablePagination={false}
+        title="Events"
         emptyMessage='No events created yet. Click "Create Event" to start.'
       />
 
@@ -265,7 +300,7 @@ export default function EventManagement() {
               <LocationPicker
                 value={formData.location}
                 onChange={(location) => setFormData({...formData, location})}
-                label="Event Location"
+                label="Event Location (pin on Google Map)"
                 required={true}
               />
               <div>
@@ -277,8 +312,8 @@ export default function EventManagement() {
                 >
                   <option value="DRAFT">Draft</option>
                   <option value="ACTIVE">Active</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="CANCELLED">Cancelled</option>
+                  <option value="INACTIVE">Inactive</option>
+                  <option value="ARCHIVED">Archived (completed)</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -300,15 +335,24 @@ export default function EventManagement() {
                   />
                 </div>
               </div>
+              <div>
+                <label className="label">Emergency Numbers (comma separated)</label>
+                <input
+                  className="input"
+                  value={(formData.contactInfo.emergencyNumbers || []).join(', ')}
+                  onChange={(e) => setFormData({...formData, contactInfo: {...formData.contactInfo, emergencyNumbers: e.target.value.split(',').map(s => s.trim()).filter(Boolean)}})}
+                  placeholder="100, 101, 102, 108"
+                />
+              </div>
             </div>
             <div className="flex justify-end space-x-2 mt-6">
               <button onClick={closeModal} className="btn-secondary">Cancel</button>
               <button
                 onClick={handleSubmit}
-                disabled={createMutation.isLoading || updateMutation.isLoading || !formData.name || !formData.code || !formData.startDate || !formData.endDate}
+                disabled={createMutation.isPending || updateMutation.isPending || !formData.name || !formData.code || !formData.startDate || !formData.endDate}
                 className="btn-primary disabled:opacity-50"
               >
-                {(createMutation.isLoading || updateMutation.isLoading) ? 'Saving...' : (editingEvent ? 'Update Event' : 'Create Event')}
+                {(createMutation.isPending || updateMutation.isPending) ? 'Saving...' : (editingEvent ? 'Update Event' : 'Create Event')}
               </button>
             </div>
           </div>

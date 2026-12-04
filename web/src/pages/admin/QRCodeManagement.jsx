@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { FiPlus, FiSearch, FiBox, FiPrinter, FiLink, FiCheck, FiEdit2, FiMapPin, FiX, FiCpu } from 'react-icons/fi';
 import { QRCodeCanvas } from 'qrcode.react';
 import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
+import DataTable from '../../components/DataTable';
 
 function QRMapPicker({ lat, lng, onLocationSelect, poleNumber }) {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
@@ -249,10 +250,10 @@ export default function QRCodeManagement() {
                 onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
                 autoFocus
               />
-              <button onClick={handleGenerate} disabled={generateMutation.isLoading || !poleNumber.trim()}
+              <button onClick={handleGenerate} disabled={generateMutation.isPending || !poleNumber.trim()}
                 className="w-full btn-primary py-4 text-lg disabled:opacity-50 flex items-center justify-center">
                 <FiBox className="mr-2" />
-                {generateMutation.isLoading ? 'Generating...' : 'Generate QR Code'}
+                {generateMutation.isPending ? 'Generating...' : 'Generate QR Code'}
               </button>
             </div>
             {eventId && (
@@ -281,75 +282,88 @@ export default function QRCodeManagement() {
             </div>
           </div>
 
-          <div className="card overflow-hidden p-0">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">QR</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pole #</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">GPS</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Road / Sector</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Asset</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {qrLoading ? <tr><td colSpan={7} className="px-4 py-8 text-center">Loading...</td></tr> :
-                  qrCodes.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">No QR codes yet. Generate one first!</td></tr> :
-                  qrCodes.map(qr => (
-                    <tr key={qr._id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center">
-                          <div className="w-10 h-10 bg-gray-100 rounded flex items-center justify-center mr-2">
-                            <QRCodeCanvas value={qr.url || ''} size={32} />
-                          </div>
-                          <div>
-                            <p className="text-xs font-mono font-semibold text-primary-700">{qr.code}</p>
-                            <p className="text-xs text-gray-400">Scans: {qr.scanCount}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm font-bold">#{qr.poleNumber}</td>
-                      <td className="px-4 py-3 text-xs font-mono text-gray-600">
-                        {qr.location?.coordinates
-                          ? `${qr.location.coordinates[1]?.toFixed(5)}, ${qr.location.coordinates[0]?.toFixed(5)}`
-                          : <span className="text-gray-400 italic">Not set</span>}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-gray-600">
-                        {qr.label?.roadName && <div>{qr.label.roadName}</div>}
-                        {qr.label?.sectorName && <div className="text-gray-400">{qr.label.sectorName}</div>}
-                        {!qr.label?.roadName && !qr.label?.sectorName && <span className="text-gray-400 italic">Not set</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`px-2 py-1 text-xs rounded-full font-medium ${bindingColors[qr.bindingStatus]}`}>
-                          {qr.bindingStatus}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {qr.asset ? <span className="text-green-700 font-medium">{qr.asset.assetId}</span>
-                          : <span className="text-gray-400">Not bound</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex space-x-1">
-                          <button onClick={() => setPreviewQR(qr)} className="text-blue-600 p-1" title="Preview"><FiBox size={16} /></button>
-                          <button onClick={() => openUpdateModal(qr)} className="text-indigo-600 p-1" title="Edit GPS/Info"><FiEdit2 size={16} /></button>
-                          <button onClick={() => handlePrint(qr)} className="text-green-600 p-1" title="Print"><FiPrinter size={16} /></button>
-                          {qr.bindingStatus === 'UNBOUND' && (
-                            <button onClick={() => { setBindModal(qr); }} className="text-purple-600 p-1" title="Bind"><FiLink size={16} /></button>
-                          )}
-                          {qr.installationStatus === 'GENERATED' && (
-                            <button onClick={() => installMutation.mutate(qr._id)} className="text-orange-600 p-1" title="Installed"><FiCheck size={16} /></button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable
+            title="QR Codes"
+            isLoading={qrLoading}
+            data={qrCodes}
+            emptyMessage="No QR codes yet. Generate one first!"
+            columns={[
+              {
+                header: 'QR',
+                accessorKey: 'code',
+                cell: (qr) => (
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-gray-100 rounded flex items-center justify-center mr-2">
+                      <QRCodeCanvas value={qr.url || ''} size={32} />
+                    </div>
+                    <div>
+                      <p className="text-xs font-mono font-semibold text-primary-700">{qr.code}</p>
+                      <p className="text-xs text-gray-400">Scans: {qr.scanCount}</p>
+                    </div>
+                  </div>
+                ),
+              },
+              { header: 'Pole #', accessorKey: 'poleNumber', cell: (qr) => <span className="font-bold">#{qr.poleNumber}</span> },
+              {
+                header: 'GPS',
+                accessorKey: 'location',
+                exportValue: (qr) => qr.location?.coordinates ? `${qr.location.coordinates[1]}, ${qr.location.coordinates[0]}` : '',
+                cell: (qr) => (
+                  <span className="text-xs font-mono text-gray-600">
+                    {qr.location?.coordinates
+                      ? `${qr.location.coordinates[1]?.toFixed(5)}, ${qr.location.coordinates[0]?.toFixed(5)}`
+                      : <span className="text-gray-400 italic">Not set</span>}
+                  </span>
+                ),
+              },
+              {
+                header: 'Road / Sector',
+                accessorKey: 'label',
+                exportValue: (qr) => [qr.label?.roadName, qr.label?.sectorName].filter(Boolean).join(' / '),
+                cell: (qr) => (
+                  <div className="text-xs text-gray-600">
+                    {qr.label?.roadName && <div>{qr.label.roadName}</div>}
+                    {qr.label?.sectorName && <div className="text-gray-400">{qr.label.sectorName}</div>}
+                    {!qr.label?.roadName && !qr.label?.sectorName && <span className="text-gray-400 italic">Not set</span>}
+                  </div>
+                ),
+              },
+              {
+                header: 'Status',
+                accessorKey: 'bindingStatus',
+                cell: (qr) => (
+                  <span className={`px-2 py-1 text-xs rounded-full font-medium ${bindingColors[qr.bindingStatus]}`}>
+                    {qr.bindingStatus}
+                  </span>
+                ),
+              },
+              {
+                header: 'Asset',
+                accessorKey: 'asset',
+                exportValue: (qr) => qr.asset?.assetId || '',
+                cell: (qr) => qr.asset
+                  ? <span className="text-green-700 font-medium text-xs">{qr.asset.assetId}</span>
+                  : <span className="text-gray-400 text-xs">Not bound</span>,
+              },
+              {
+                header: 'Actions',
+                sortable: false,
+                cell: (qr) => (
+                  <div className="flex space-x-1">
+                    <button onClick={() => setPreviewQR(qr)} className="text-blue-600 p-1" title="Preview"><FiBox size={16} /></button>
+                    <button onClick={() => openUpdateModal(qr)} className="text-indigo-600 p-1" title="Edit GPS/Info"><FiEdit2 size={16} /></button>
+                    <button onClick={() => handlePrint(qr)} className="text-green-600 p-1" title="Print"><FiPrinter size={16} /></button>
+                    {qr.bindingStatus === 'UNBOUND' && (
+                      <button onClick={() => { setBindModal(qr); }} className="text-purple-600 p-1" title="Bind"><FiLink size={16} /></button>
+                    )}
+                    {qr.installationStatus === 'GENERATED' && (
+                      <button onClick={() => installMutation.mutate(qr._id)} className="text-orange-600 p-1" title="Installed"><FiCheck size={16} /></button>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
 
@@ -494,8 +508,8 @@ export default function QRCodeManagement() {
             <div className="flex justify-end space-x-2 mt-6">
               <button onClick={() => setUpdateModal(null)} className="btn-secondary">Cancel</button>
               <button onClick={() => updateMutation.mutate({ id: updateModal._id, data: updateForm })}
-                disabled={updateMutation.isLoading} className="btn-primary disabled:opacity-50">
-                {updateMutation.isLoading ? 'Saving...' : 'Save Changes'}
+                disabled={updateMutation.isPending} className="btn-primary disabled:opacity-50">
+                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>
@@ -520,8 +534,8 @@ export default function QRCodeManagement() {
             <div className="flex justify-end space-x-2 mt-6">
               <button onClick={() => { setBindModal(null); setSelectedAssetId(''); }} className="btn-secondary">Cancel</button>
               <button onClick={() => bindMutation.mutate({ id: bindModal._id, assetId: selectedAssetId })}
-                disabled={!selectedAssetId || bindMutation.isLoading} className="btn-primary disabled:opacity-50">
-                {bindMutation.isLoading ? 'Binding...' : 'Bind QR'}
+                disabled={!selectedAssetId || bindMutation.isPending} className="btn-primary disabled:opacity-50">
+                {bindMutation.isPending ? 'Binding...' : 'Bind QR'}
               </button>
             </div>
           </div>

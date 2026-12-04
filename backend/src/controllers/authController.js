@@ -22,20 +22,32 @@ const generateTokens = (user) => {
 };
 
 // POST /api/auth/login
+// Accepts loginId (username), mobile OR email + password.
 exports.login = async (req, res) => {
   try {
-    const { mobile, email, password } = req.body;
+    const { mobile, email, password, loginId, username } = req.body;
 
-    // Find user by mobile or email
-    const query = mobile ? { mobile } : { email };
-    const user = await User.findOne(query).select('+password').populate('department event');
+    // Find user by login ID, mobile or email
+    const identifier = loginId || username;
+    let query;
+    if (identifier) {
+      query = { loginId: String(identifier).toLowerCase().trim() };
+    } else if (mobile) {
+      // A purely numeric identifier may also be a mobile number
+      query = { mobile: String(mobile).trim() };
+    } else {
+      query = { email: String(email || '').toLowerCase().trim() };
+    }
+    const user = await User.findOne({ ...query, isDeleted: { $ne: true } })
+      .select('+password')
+      .populate('department event category');
 
     if (!user) {
       // Log failed attempt
       await AuditLog.create({
         action: 'LOGIN',
         module: 'USER',
-        description: `Failed login attempt for ${mobile || email}`,
+        description: `Failed login attempt for ${identifier || mobile || email}`,
         ipAddress: req.ip,
         userAgent: req.headers['user-agent'],
       });
@@ -101,8 +113,10 @@ exports.login = async (req, res) => {
           name: user.name,
           email: user.email,
           mobile: user.mobile,
+          loginId: user.loginId,
           role: user.role,
           department: user.department,
+          category: user.category,
           event: user.event,
           profileImage: user.profileImage,
         },
@@ -208,7 +222,7 @@ exports.logout = async (req, res) => {
 // GET /api/auth/me
 exports.getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).populate('department event');
+    const user = await User.findById(req.user._id).populate('department event category');
     
     res.json({
       success: true,

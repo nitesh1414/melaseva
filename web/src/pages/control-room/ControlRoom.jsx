@@ -429,10 +429,10 @@ export default function ControlRoom() {
                     assignedRemarks: assignData.remarks || `Assigned to officer`,
                   });
                 }}
-                disabled={assignMutation.isLoading || !assignData.assignedTo}
+                disabled={assignMutation.isPending || !assignData.assignedTo}
                 className="btn-primary"
               >
-                {assignMutation.isLoading ? 'Assigning...' : 'Assign'}
+                {assignMutation.isPending ? 'Assigning...' : 'Assign'}
               </button>
             </div>
           </div>

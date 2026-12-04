@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import { useFocusEffect } from '@react-navigation/native';
+import { useLanguage } from '../../i18n';
 
 const statusColors = {
   NEW: '#3b82f6',
@@ -18,6 +19,7 @@ const statusColors = {
 };
 
 export default function OfficerDashboard({ navigation, route }) {
+  const { t } = useLanguage();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -57,7 +59,7 @@ export default function OfficerDashboard({ navigation, route }) {
       <View style={styles.cardHeader}>
         <Text style={styles.complaintId}>#{item.complaintId}</Text>
         <View style={[styles.statusBadge, { backgroundColor: statusColors[item.status] || '#6b7280' }]}>
-          <Text style={styles.statusText}>{item.status}</Text>
+          <Text style={styles.statusText}>{t(`status_${item.status}`) !== `status_${item.status}` ? t(`status_${item.status}`) : item.status}</Text>
         </View>
       </View>
       
@@ -92,13 +94,13 @@ export default function OfficerDashboard({ navigation, route }) {
           style={[styles.filterBtn, filter === 'assigned' && styles.filterBtnActive]}
           onPress={() => setFilter('assigned')}
         >
-          <Text style={[styles.filterText, filter === 'assigned' && styles.filterTextActive]}>Assigned</Text>
+          <Text style={[styles.filterText, filter === 'assigned' && styles.filterTextActive]}>{t('assigned')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.filterBtn, filter === 'resolved' && styles.filterBtnActive]}
           onPress={() => setFilter('resolved')}
         >
-          <Text style={[styles.filterText, filter === 'resolved' && styles.filterTextActive]}>Resolved</Text>
+          <Text style={[styles.filterText, filter === 'resolved' && styles.filterTextActive]}>{t('resolved')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -111,7 +113,7 @@ export default function OfficerDashboard({ navigation, route }) {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="checkmark-circle" size={48} color="#94a3b8" />
-            <Text style={styles.emptyText}>No complaints found</Text>
+            <Text style={styles.emptyText}>{t('noComplaints')}</Text>
           </View>
         }
       />

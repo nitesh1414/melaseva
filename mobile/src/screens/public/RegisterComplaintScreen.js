@@ -7,15 +7,20 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../../services/api';
+import { useLanguage } from '../../i18n';
 
-const CATEGORIES = [
+// Last-resort fallback when the master list cannot be fetched (offline).
+// The authoritative list comes from /masters/public/complaint-categories.
+const FALLBACK_CATEGORIES = [
   'Street Light Issue', 'Water Supply', 'Sanitation/Cleanliness',
   'Road Damage', 'Sign Board Missing', 'Garbage Overflow',
   'Electricity Issue', 'Security Concern', 'Other',
 ];
 
 export default function RegisterComplaintScreen({ route, navigation }) {
+  const { t } = useLanguage();
   const { assetId, qrData } = route?.params || {};
+  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [reporterName, setReporterName] = useState('');
@@ -25,30 +30,40 @@ export default function RegisterComplaintScreen({ route, navigation }) {
   const [loading, setLoading] = useState(false);
   const [fetchingLocation, setFetchingLocation] = useState(false);
 
+  // Load master complaint categories for the relevant event
   useEffect(() => {
-    if (assetId) {
-      // Auto-fetch location from asset
-      fetchAssetLocation();
-    }
-  }, [assetId]);
-
-  const fetchAssetLocation = async () => {
-    try {
-      const response = await api.get(`/assets/${assetId}`);
-      if (response.data.success && response.data.data.location) {
-        setLocation(response.data.data.location);
+    const loadCategories = async () => {
+      try {
+        let eventId = null;
+        if (assetId) {
+          const assetRes = await api.get(`/assets/${assetId}`);
+          const asset = assetRes.data?.data;
+          eventId = asset?.event?._id || asset?.event;
+          if (asset?.location) setLocation(asset.location);
+        }
+        if (!eventId) {
+          const evRes = await api.get('/events/public/active');
+          eventId = evRes.data?.data?._id;
+        }
+        if (eventId) {
+          const catRes = await api.get('/masters/public/complaint-categories', { params: { event: eventId } });
+          const names = (catRes.data?.data || []).map(c => c.name).filter(Boolean);
+          if (names.length > 0) setCategories(names);
+        }
+      } catch (e) {
+        // Keep fallback categories when offline / endpoint unavailable
+        console.log('Category master fetch failed, using fallback:', e?.message);
       }
-    } catch (e) {
-      console.log('Error fetching asset location:', e);
-    }
-  };
+    };
+    loadCategories();
+  }, [assetId]);
 
   const getCurrentLocation = async () => {
     setFetchingLocation(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission required', 'Location permission is needed.');
+        Alert.alert(t('permissionRequired'), t('locationPermissionNeeded'));
         return;
       }
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
@@ -57,7 +72,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
         coordinates: [loc.coords.longitude, loc.coords.latitude],
       });
     } catch (error) {
-      Alert.alert('Error', 'Failed to get location');
+      Alert.alert(t('error'), t('failedGetLocation'));
     } finally {
       setFetchingLocation(false);
     }
@@ -66,7 +81,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Gallery permission required to attach photos.');
+      Alert.alert(t('permissionRequired'), t('galleryPermissionNeeded'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -78,9 +93,9 @@ export default function RegisterComplaintScreen({ route, navigation }) {
   };
 
   const handleSubmit = async () => {
-    if (!category) { Alert.alert('Error', 'Please select a category'); return; }
-    if (!description.trim()) { Alert.alert('Error', 'Please describe the issue'); return; }
-    if (!location) { Alert.alert('Error', 'Please provide the location'); return; }
+    if (!category) { Alert.alert(t('error'), t('selectCategoryError')); return; }
+    if (!description.trim()) { Alert.alert(t('error'), t('describeIssueError')); return; }
+    if (!location) { Alert.alert(t('error'), t('provideLocationError')); return; }
 
     setLoading(true);
     try {
@@ -97,10 +112,9 @@ export default function RegisterComplaintScreen({ route, navigation }) {
       if (response.data.success) {
         const complaintId = response.data.data?.complaintId || response.data.data?._id;
         Alert.alert(
-          'Complaint Registered!',
-          `Your complaint has been registered.\nID: ${complaintId}\n\nYou can track its status in the Track section.`,
-          [{ text: 'OK', onPress: () => {
-            // Reset form
+          t('complaintRegistered'),
+          `${t('complaintRegisteredMsg')}\nID: ${complaintId}\n\n${t('trackInSection')}`,
+          [{ text: t('ok'), onPress: () => {
             setCategory(''); setDescription(''); setReporterName('');
             setReporterMobile(''); setImages([]);
             navigation.navigate('Track');
@@ -108,7 +122,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
         );
       }
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to register complaint');
+      Alert.alert(t('error'), error.response?.data?.message || t('failedRegisterComplaint'));
     } finally {
       setLoading(false);
     }
@@ -117,9 +131,9 @@ export default function RegisterComplaintScreen({ route, navigation }) {
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.section}>
-        <Text style={styles.label}>Category *</Text>
+        <Text style={styles.label}>{t('category')} *</Text>
         <View style={styles.categoryGrid}>
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <TouchableOpacity
               key={cat}
               style={[styles.catChip, category === cat && styles.catChipActive]}
@@ -132,10 +146,10 @@ export default function RegisterComplaintScreen({ route, navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Description *</Text>
+        <Text style={styles.label}>{t('description')} *</Text>
         <TextInput
           style={styles.textArea}
-          placeholder="Describe the issue in detail..."
+          placeholder={t('describeIssue')}
           value={description}
           onChangeText={setDescription}
           multiline numberOfLines={4} textAlignVertical="top"
@@ -144,18 +158,18 @@ export default function RegisterComplaintScreen({ route, navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Your Name (optional)</Text>
+        <Text style={styles.label}>{t('yourNameOptional')}</Text>
         <TextInput
           style={styles.input}
-          placeholder="Name"
+          placeholder={t('namePlaceholder')}
           value={reporterName}
           onChangeText={setReporterName}
           placeholderTextColor="#94a3b8"
         />
-        <Text style={[styles.label, { marginTop: 12 }]}>Mobile (optional)</Text>
+        <Text style={[styles.label, { marginTop: 12 }]}>{t('mobileOptional')}</Text>
         <TextInput
           style={styles.input}
-          placeholder="Mobile number"
+          placeholder={t('mobilePlaceholder')}
           value={reporterMobile}
           onChangeText={setReporterMobile}
           keyboardType="phone-pad" maxLength={10}
@@ -164,7 +178,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Location *</Text>
+        <Text style={styles.label}>{t('location')} *</Text>
         {location ? (
           <View style={styles.locationBox}>
             <Ionicons name="location" size={18} color="#22c55e" />
@@ -179,17 +193,17 @@ export default function RegisterComplaintScreen({ route, navigation }) {
           ) : (
             <>
               <Ionicons name="navigate" size={18} color="#1d4ed8" />
-              <Text style={styles.locationBtnText}>{location ? 'Update Location' : 'Get Current Location'}</Text>
+              <Text style={styles.locationBtnText}>{location ? t('updateLocation') : t('getCurrentLocation')}</Text>
             </>
           )}
         </TouchableOpacity>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Photos (optional)</Text>
+        <Text style={styles.label}>{t('photosOptional')}</Text>
         <TouchableOpacity style={styles.photoBtn} onPress={pickImage}>
           <Ionicons name="images" size={20} color="#1d4ed8" />
-          <Text style={styles.photoBtnText}>Attach Photos ({images.length}/3)</Text>
+          <Text style={styles.photoBtnText}>{t('attachPhotos')} ({images.length}/3)</Text>
         </TouchableOpacity>
       </View>
 
@@ -201,7 +215,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.submitBtnText}>Submit Complaint</Text>
+          <Text style={styles.submitBtnText}>{t('submitComplaint')}</Text>
         )}
       </TouchableOpacity>
     </ScrollView>

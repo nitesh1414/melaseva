@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import {
   FiHome, FiAlertCircle, FiMap, FiUsers, FiSettings, FiMenu, FiX,
   FiLogOut, FiGrid, FiMapPin, FiBarChart2, FiBox, FiBell,
-  FiChevronLeft, FiChevronRight, FiBriefcase
+  FiChevronLeft, FiChevronRight, FiBriefcase, FiDatabase
 } from 'react-icons/fi';
 import NotificationPanel from '../NotificationPanel';
 import GoogleTranslator from '../GoogleTranslator';
@@ -21,6 +21,7 @@ const navigation = [
   { name: 'users', path: '/users', icon: FiUsers },
   { name: 'departments', path: '/departments', icon: FiBriefcase },
   { name: 'events', path: '/events', icon: FiSettings },
+  { name: 'masters', path: '/masters', icon: FiDatabase },
   { name: 'qrCodes', path: '/qr-codes', icon: FiBox },
   { name: 'reports', path: '/reports', icon: FiBarChart2 },
 ];
@@ -35,6 +36,7 @@ const navLabels = {
   users: 'Users',
   departments: 'Departments',
   events: 'Events',
+  masters: 'Master Data',
   qrCodes: 'QR Codes',
   reports: 'Reports',
 };
