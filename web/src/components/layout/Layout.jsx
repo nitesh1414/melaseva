@@ -1,6 +1,7 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../contexts/AuthContext';
+import { useTranslation as useGoogleTranslation } from '../../contexts/TranslationContext';
 import { useState, useEffect } from 'react';
 import {
   FiHome, FiAlertCircle, FiMap, FiUsers, FiSettings, FiMenu, FiX,
@@ -39,7 +40,8 @@ const navLabels = {
 };
 
 export default function Layout() {
-  const { t, i18n } = useTranslation();
+  const { t: i18nT, i18n } = useTranslation();
+  const { t, currentLanguage } = useGoogleTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
@@ -48,6 +50,12 @@ export default function Layout() {
     return localStorage.getItem('sidebarCollapsed') === 'true';
   });
   const [showNotifications, setShowNotifications] = useState(false);
+
+  // Use translated labels if available, otherwise fallback to English
+  const getNavLabel = (key) => {
+    const translated = t(key);
+    return translated !== key ? translated : navLabels[key];
+  };
 
   useEffect(() => {
     localStorage.setItem('sidebarCollapsed', collapsed);
@@ -126,7 +134,7 @@ export default function Layout() {
                 key={item.name}
                 to={item.path}
                 onClick={() => setMobileOpen(false)}
-                title={collapsed ? navLabels[item.name] : undefined}
+                title={collapsed ? getNavLabel(item.name) : undefined}
                 className={`flex items-center rounded-lg text-sm font-medium transition-colors ${
                   collapsed ? 'justify-center px-2 py-3' : 'px-3 py-2'
                 } ${
@@ -136,13 +144,13 @@ export default function Layout() {
                 }`}
               >
                 <Icon className={`${collapsed ? 'h-6 w-6' : 'h-5 w-5 mr-3'} flex-shrink-0`} />
-                {!collapsed && <span className="whitespace-nowrap">{navLabels[item.name]}</span>}
+                {!collapsed && <span className="whitespace-nowrap">{getNavLabel(item.name)}</span>}
               </Link>
             );
           })}
         </nav>
 
-        {/* Bottom user section - minimal when collapsed */}
+        {/* Bottom user section */}
         <div className={`absolute bottom-0 left-0 right-0 ${collapsed ? 'p-2' : 'p-4'}`}>
           {collapsed ? (
             <div className="flex justify-center">
@@ -193,7 +201,7 @@ export default function Layout() {
 
               <div className="ml-2 lg:ml-0">
                 <h1 className="text-lg font-semibold text-gray-800">
-                  {navLabels[navigation.find(n => location.pathname.startsWith(n.path))?.name] || 'Mela Seva'}
+                  {getNavLabel(navigation.find(n => location.pathname.startsWith(n.path))?.name) || 'Mela Seva'}
                 </h1>
               </div>
             </div>

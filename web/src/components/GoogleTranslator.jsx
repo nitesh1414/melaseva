@@ -1,63 +1,32 @@
-import { useState, useEffect } from 'react';
-import { FiGlobe, FiX } from 'react-icons/fi';
+import { useState } from 'react';
+import { FiGlobe, FiX, FiCheck } from 'react-icons/fi';
+import { useGoogleTranslate } from '../hooks/useGoogleTranslate';
+
+const languages = [
+  { code: 'en', name: 'English', nativeName: 'English' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
+  { code: 'mr', name: 'Marathi', nativeName: 'मराठी' },
+  { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી' },
+  { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
+  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు' },
+  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
+  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা' },
+  { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
+  { code: 'ur', name: 'Urdu', nativeName: 'اردو' },
+];
 
 export default function GoogleTranslator() {
   const [isOpen, setIsOpen] = useState(false);
-  const [currentLang, setCurrentLang] = useState('en');
-
-  const languages = [
-    { code: 'en', name: 'English', nativeName: 'English' },
-    { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
-    { code: 'mr', name: 'Marathi', nativeName: 'मराठी' },
-    { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી' },
-    { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
-    { code: 'te', name: 'Telugu', nativeName: 'తెలుగు' },
-    { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
-    { code: 'bn', name: 'Bengali', nativeName: 'বাংলা' },
-    { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
-    { code: 'ur', name: 'Urdu', nativeName: 'اردو' },
-  ];
-
-  useEffect(() => {
-    // Load Google Translate script
-    const addScript = () => {
-      if (window.google?.translate) return;
-      
-      const script = document.createElement('script');
-      script.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-      script.async = true;
-      document.body.appendChild(script);
-
-      window.googleTranslateElementInit = () => {
-        new window.google.translate.TranslateElement(
-          {
-            pageLanguage: 'en',
-            includedLanguages: languages.map(l => l.code).join(','),
-            layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE,
-            autoDisplay: false,
-          },
-          'google_translate_element'
-        );
-      };
-    };
-
-    if (isOpen) {
-      addScript();
-    }
-  }, [isOpen]);
+  const { currentLanguage, changeLanguage, isLoading } = useGoogleTranslate();
 
   const handleLanguageChange = (langCode) => {
-    setCurrentLang(langCode);
-    
-    // Trigger Google Translate
-    setTimeout(() => {
-      const select = document.querySelector('.goog-te-combo');
-      if (select) {
-        select.value = langCode;
-        select.dispatchEvent(new Event('change'));
-      }
-    }, 500);
+    changeLanguage(langCode);
+    setIsOpen(false);
+    // Reload page to apply translations globally
+    window.location.reload();
   };
+
+  const currentLang = languages.find(l => l.code === currentLanguage) || languages[0];
 
   return (
     <div className="relative">
@@ -67,9 +36,7 @@ export default function GoogleTranslator() {
         title="Translate"
       >
         <FiGlobe size={16} />
-        <span className="hidden sm:inline">
-          {languages.find(l => l.code === currentLang)?.nativeName || 'Translate'}
-        </span>
+        <span className="hidden sm:inline">{currentLang.nativeName}</span>
       </button>
 
       {isOpen && (
@@ -86,33 +53,28 @@ export default function GoogleTranslator() {
               {languages.map((lang) => (
                 <button
                   key={lang.code}
-                  onClick={() => {
-                    handleLanguageChange(lang.code);
-                    setIsOpen(false);
-                  }}
+                  onClick={() => handleLanguageChange(lang.code)}
+                  disabled={isLoading}
                   className={`w-full px-4 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between ${
-                    currentLang === lang.code ? 'bg-primary-50 text-primary-700' : 'text-gray-700'
-                  }`}
+                    currentLanguage === lang.code ? 'bg-primary-50 text-primary-700' : 'text-gray-700'
+                  } ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <span>
                     <span className="font-medium">{lang.nativeName}</span>
                     <span className="text-xs text-gray-500 ml-2">({lang.name})</span>
                   </span>
-                  {currentLang === lang.code && (
-                    <span className="text-primary-600">✓</span>
+                  {currentLanguage === lang.code && (
+                    <FiCheck className="text-primary-600" size={16} />
                   )}
                 </button>
               ))}
             </div>
             <div className="px-4 py-2 bg-gray-50 border-t text-xs text-gray-500">
-              Powered by Google Translate
+              Powered by Google Translate API
             </div>
           </div>
         </>
       )}
-
-      {/* Hidden Google Translate element */}
-      <div id="google_translate_element" style={{ display: 'none' }} />
     </div>
   );
 }
