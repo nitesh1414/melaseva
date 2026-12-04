@@ -5,8 +5,9 @@ import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import {
   FiPlus, FiEdit2, FiTrash2, FiX, FiCheck, FiBriefcase,
-  FiTag, FiChevronDown, FiChevronRight, FiToggleLeft, FiToggleRight
+  FiTag, FiChevronDown, FiChevronRight
 } from 'react-icons/fi';
+import DataTable from '../../components/DataTable';
 
 export default function DepartmentCategory() {
   const user = useAuthStore((state) => state.user);
@@ -169,6 +170,59 @@ export default function DepartmentCategory() {
 
   const canManage = ['SUPER_ADMIN', 'EVENT_ADMIN'].includes(user?.role);
 
+  // DataTable columns for categories
+  const categoryColumns = [
+    {
+      header: 'Category',
+      accessorKey: 'name',
+    },
+    {
+      header: 'Hindi',
+      accessorKey: 'nameHi',
+      cell: (row) => row.nameHi || '-',
+    },
+    {
+      header: 'Department',
+      accessorKey: 'department',
+      cell: (row) => {
+        const dept = (departments || []).find(d => d._id === (row.department?._id || row.department));
+        return dept?.name || '-';
+      },
+    },
+    {
+      header: 'Priority',
+      accessorKey: 'defaultPriority',
+      cell: (row) => (
+        <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+          row.defaultPriority === 'CRITICAL' ? 'bg-red-100 text-red-700' :
+          row.defaultPriority === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+          row.defaultPriority === 'LOW' ? 'bg-gray-100 text-gray-600' :
+          'bg-yellow-100 text-yellow-700'
+        }`}>
+          {row.defaultPriority}
+        </span>
+      ),
+    },
+    {
+      header: 'Status',
+      accessorKey: 'isActive',
+      cell: (row) => (
+        <span className={`text-xs px-2 py-0.5 rounded ${row.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+          {row.isActive ? 'Active' : 'Inactive'}
+        </span>
+      ),
+    },
+    {
+      header: 'Actions',
+      cell: (row) => canManage ? (
+        <button onClick={() => openCatModal(row)} className="p-1 text-gray-400 hover:text-primary-600">
+          <FiEdit2 size={16} />
+        </button>
+      ) : null,
+      sortable: false,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -298,61 +352,14 @@ export default function DepartmentCategory() {
             </button>
           )}
 
-          {catsLoading ? (
-            <div className="flex justify-center py-8"><div className="animate-spin h-8 w-8 border-2 border-primary-600 rounded-full border-t-transparent" /></div>
-          ) : !categories?.length ? (
-            <div className="card text-center py-12 text-gray-500">
-              <FiTag size={40} className="mx-auto mb-3 text-gray-300" />
-              <p>No categories yet. Create departments first, then add categories.</p>
-            </div>
-          ) : (
-            <div className="card overflow-hidden p-0">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Hindi</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Department</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Priority</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    {canManage && <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {categories.map(cat => {
-                    const dept = (departments || []).find(d => d._id === (cat.department?._id || cat.department));
-                    return (
-                      <tr key={cat._id} className="hover:bg-gray-50">
-                        <td className="px-4 py-3 text-sm font-medium text-gray-800">{cat.name}</td>
-                        <td className="px-4 py-3 text-sm text-gray-500">{cat.nameHi || '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-600">{dept?.name || '-'}</td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded font-medium ${
-                            cat.defaultPriority === 'CRITICAL' ? 'bg-red-100 text-red-700' :
-                            cat.defaultPriority === 'HIGH' ? 'bg-orange-100 text-orange-700' :
-                            cat.defaultPriority === 'LOW' ? 'bg-gray-100 text-gray-600' :
-                            'bg-yellow-100 text-yellow-700'
-                          }`}>{cat.defaultPriority}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded ${cat.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                            {cat.isActive ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
-                        {canManage && (
-                          <td className="px-4 py-3">
-                            <button onClick={() => openCatModal(cat)} className="p-1 text-gray-400 hover:text-primary-600">
-                              <FiEdit2 size={16} />
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <DataTable
+            columns={categoryColumns}
+            data={categories || []}
+            isLoading={catsLoading}
+            onSearch={() => {}}
+            enablePagination={false}
+            emptyMessage="No categories yet. Create departments first, then add categories."
+          />
         </div>
       )}
 

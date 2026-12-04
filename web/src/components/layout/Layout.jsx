@@ -8,6 +8,7 @@ import {
   FiChevronLeft, FiChevronRight, FiBriefcase
 } from 'react-icons/fi';
 import NotificationPanel from '../NotificationPanel';
+import GoogleTranslator from '../GoogleTranslator';
 
 const navigation = [
   { name: 'dashboard', path: '/dashboard', icon: FiHome },
@@ -206,6 +207,9 @@ export default function Layout() {
               >
                 {i18n.language === 'en' ? 'हिन्दी' : 'English'}
               </button>
+
+              {/* Google Translator */}
+              <GoogleTranslator />
 
               {/* Notification bell */}
               <button 
