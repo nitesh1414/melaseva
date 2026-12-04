@@ -123,10 +123,9 @@ export const facilityAPI = {
 
 // QR Code API
 export const qrCodeAPI = {
-  generate: (data) => api.post('/qr-codes/generate', data),
-  bulkGenerate: (data) => api.post('/qr-codes/bulk-generate', data),
+  // QR codes are auto-generated on asset creation and auto-deleted with the
+  // asset — no manual generate/bind. This API lists, views and deletes them.
   update: (id, data) => api.put(`/qr-codes/${id}`, data),
-  bind: (id, data) => api.put(`/qr-codes/${id}/bind`, data),
   markInstalled: (id) => api.put(`/qr-codes/${id}/install`),
   list: (params) => api.get('/qr-codes', { params }),
   get: (id) => api.get(`/qr-codes/${id}`),

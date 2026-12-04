@@ -442,13 +442,21 @@ exports.deleteAsset = async (req, res) => {
     asset.updatedBy = req.user._id;
     await asset.save();
 
+    // Auto-delete the QR code(s) bound to this asset — a QR without its
+    // asset is meaningless, so it is removed together with the asset.
+    const qrResult = await QRCode.updateMany(
+      { asset: asset._id, isDeleted: false },
+      { $set: { isDeleted: true, updatedBy: req.user._id } }
+    );
+    const qrDeletedCount = qrResult?.modifiedCount ?? qrResult?.nModified ?? 0;
+
     await AuditLog.create({
       user: req.user._id,
       action: 'DELETE',
       module: 'ASSET',
       recordId: asset._id,
       recordModel: 'Asset',
-      description: `Asset ${asset.assetId} deleted`,
+      description: `Asset ${asset.assetId} deleted${qrDeletedCount ? ` (bound QR code auto-deleted)` : ''}`,
       event: asset.event,
       ipAddress: req.ip,
     });
