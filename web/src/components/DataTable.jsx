@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiSearch, FiChevronUp, FiChevronDown, FiChevronsUpDown, FiDownload, FiChevronLeft, FiChevronRight, FiChevronsLeft, FiChevronsRight } from 'react-icons/fi';
+import { FiSearch, FiChevronUp, FiChevronDown, FiDownload, FiChevronLeft, FiChevronRight, FiChevronsLeft, FiChevronsRight, FiArrowUp } from 'react-icons/fi';
 
 export default function DataTable({
   columns,
@@ -69,7 +69,7 @@ export default function DataTable({
 
   const getSortIcon = (key) => {
     if (!enableSorting) return null;
-    if (sortConfig.key !== key) return <FiChevronsUpDown className="inline text-gray-400" size={14} />;
+    if (sortConfig.key !== key) return <FiArrowUp className="inline text-gray-400" size={14} />;
     return sortConfig.direction === 'asc' 
       ? <FiChevronUp className="inline text-primary-600" size={14} />
       : <FiChevronDown className="inline text-primary-600" size={14} />;
