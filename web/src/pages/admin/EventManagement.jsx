@@ -176,9 +176,9 @@ export default function EventManagement() {
         columns={columns}
         data={events}
         isLoading={isLoading}
-        onSearch={() => {}} // Server-side search not implemented for events
+        onSearch={() => {}}
         enablePagination={false}
-        emptyMessage="No events created yet. Click \"Create Event\" to start."
+        emptyMessage='No events created yet. Click "Create Event" to start.'
       />
 
       {/* Create / Edit Modal */}
