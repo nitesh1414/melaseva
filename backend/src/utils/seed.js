@@ -7,6 +7,7 @@ const User = require('../models/User');
 const Event = require('../models/Event');
 const Department = require('../models/Department');
 const Asset = require('../models/Asset');
+const QRCode = require('../models/QRCode');
 const Facility = require('../models/Facility');
 const { Zone, Sector, Road } = require('../models/ZoneSectorRoad');
 const { ComplaintCategory, SLARule, SMSTemplate } = require('../models/Masters');
@@ -26,6 +27,7 @@ const seed = async () => {
       Event.deleteMany({}),
       Department.deleteMany({}),
       Asset.deleteMany({}),
+      QRCode.deleteMany({}),
       Facility.deleteMany({}),
       Zone.deleteMany({}),
       Sector.deleteMany({}),
@@ -385,6 +387,12 @@ const seed = async () => {
       });
     }
     console.log('Created SMS Templates');
+
+    // Generate QR codes for every seeded asset so QR Code Management lists
+    // them from the start (same self-heal the server runs at startup).
+    const { syncAssetQRs } = require('./qrHelper');
+    const qrSync = await syncAssetQRs(superAdmin._id);
+    console.log(`QR codes ensured for assets (${qrSync.created} generated, ${qrSync.repaired} links repaired, ${qrSync.orphansRemoved} orphans removed)`);
 
     console.log('\n========================================');
     console.log('SEED DATA CREATED SUCCESSFULLY');

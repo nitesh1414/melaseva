@@ -1,6 +1,7 @@
 const QRCodeModel = require('../models/QRCode');
 const Asset = require('../models/Asset');
 const { AuditLog } = require('../models/Masters');
+const { syncAssetQRs } = require('../utils/qrHelper');
 const logger = require('../utils/logger');
 
 // PUT /api/qr-codes/:id
@@ -73,6 +74,15 @@ exports.markInstalled = async (req, res) => {
 // GET /api/qr-codes
 exports.getQRCodes = async (req, res) => {
   try {
+    // Self-heal before listing: backfill QRs for assets that lack one (seeded /
+    // legacy data, transient generation failures) and clean up orphan QRs, so
+    // a QR can never be "generated but not listed". Never breaks the list.
+    try {
+      await syncAssetQRs(req.user?._id);
+    } catch (syncError) {
+      logger.error('QR sync before list failed:', syncError);
+    }
+
     const { event, status, bindingStatus, page = 1, limit = 50, search } = req.query;
 
     const query = { isDeleted: false };

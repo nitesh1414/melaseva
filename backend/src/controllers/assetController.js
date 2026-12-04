@@ -2,7 +2,7 @@ const Asset = require('../models/Asset');
 const QRCode = require('../models/QRCode');
 const { AuditLog } = require('../models/Masters');
 const logger = require('../utils/logger');
-const { ensureAssetQR } = require('../utils/qrHelper');
+const { ensureAssetQR, syncAssetQRs } = require('../utils/qrHelper');
 
 // Extract coordinates from either { latitude, longitude } or a GeoJSON
 // location object { type: 'Point', coordinates: [lng, lat] }
@@ -117,12 +117,19 @@ exports.createAsset = async (req, res) => {
 
     await asset.save();
 
-    // Auto-generate QR code (image + document) right after save
+    // Auto-generate QR code (image + document) right after save.
+    // Retry once on transient failure; if it still fails, say so honestly —
+    // the QR is backfilled automatically by syncAssetQRs on the next list read.
     let qrDoc = null;
     try {
       qrDoc = await ensureAssetQR(asset, eventObj, req.user._id);
     } catch (qrError) {
-      logger.error('QR generation after asset create failed:', qrError);
+      logger.error('QR generation after asset create failed (retrying once):', qrError);
+      try {
+        qrDoc = await ensureAssetQR(asset, eventObj, req.user._id);
+      } catch (retryError) {
+        logger.error('QR generation retry after asset create failed:', retryError);
+      }
     }
 
     await asset.populate(['event', 'department', 'road', 'sector', 'zone']);
@@ -140,7 +147,9 @@ exports.createAsset = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'Asset created successfully. QR code generated — print and paste it on the asset, then scan it in the mobile app to add the GIS tag.',
+      message: qrDoc
+        ? 'Asset created successfully. QR code generated — print and paste it on the asset, then scan it in the mobile app to add the GIS tag.'
+        : 'Asset created, but its QR code could not be generated yet. It will be created automatically — open QR Code Management (or save the asset again) and it will appear there.',
       data: asset,
       qrCode: qrDoc,
     });
@@ -162,6 +171,13 @@ exports.createAsset = async (req, res) => {
 // GET /api/assets - List assets
 exports.getAssets = async (req, res) => {
   try {
+    // Self-heal QR links so every listed asset shows its QR (see qrHelper.syncAssetQRs)
+    try {
+      await syncAssetQRs(req.user?._id);
+    } catch (syncError) {
+      logger.error('QR sync before asset list failed:', syncError);
+    }
+
     const {
       page = 1, limit = 20, event, assetType, status,
       department, sector, road, search, sort = '-createdAt',
@@ -308,13 +324,21 @@ exports.updateAsset = async (req, res) => {
     asset.updatedBy = req.user._id;
     await asset.save();
 
-    // Ensure QR exists — never duplicate an existing QR on update
+    // Ensure QR exists — never duplicate an existing QR on update.
+    // Retry once on transient failure; syncAssetQRs backfills it if still missing.
+    let updateQRFailed = false;
     if (!asset.qrCode?.id) {
+      const eventObj = await require('../models/Event').findById(asset.event?._id || asset.event);
       try {
-        const eventObj = await require('../models/Event').findById(asset.event?._id || asset.event);
         await ensureAssetQR(asset, eventObj, req.user._id);
       } catch (qrError) {
-        logger.error('QR generation after asset update failed:', qrError);
+        logger.error('QR generation after asset update failed (retrying once):', qrError);
+        try {
+          await ensureAssetQR(asset, eventObj, req.user._id);
+        } catch (retryError) {
+          logger.error('QR generation retry after asset update failed:', retryError);
+          updateQRFailed = true;
+        }
       }
     }
 
@@ -335,7 +359,10 @@ exports.updateAsset = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Asset updated successfully',
+      message: updateQRFailed
+        ? 'Asset updated, but its QR code could not be generated yet — it will be created automatically when you open QR Code Management.'
+        : 'Asset updated successfully',
+      qrWarning: updateQRFailed || undefined,
       data: asset,
     });
   } catch (error) {

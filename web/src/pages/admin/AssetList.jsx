@@ -49,21 +49,30 @@ export default function AssetList() {
   const createMutation = useMutation({
     mutationFn: (data) => assetAPI.create({ ...data, event: eventId }),
     onSuccess: (res) => {
-      toast.success('Asset created — QR code generated');
       closeModal();
       queryClient.invalidateQueries(['assets', eventId]);
       // The new QR must also appear in QR Code Management right away
       queryClient.invalidateQueries(['qrCodes']);
-      // Show the QR immediately so it can be printed & pasted on the asset
-      if (res.data?.data) setQrAsset(res.data.data);
+      if (res.data?.qrCode) {
+        toast.success('Asset created — QR code generated');
+        // Show the QR immediately so it can be printed & pasted on the asset
+        if (res.data?.data) setQrAsset(res.data.data);
+      } else {
+        // QR generation failed server-side — never show a QR that isn't registered
+        toast.error(res.data?.message || 'Asset created, but its QR code could not be generated yet — open QR Code Management and it will be created automatically.');
+      }
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to create asset'),
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => assetAPI.update(id, data),
-    onSuccess: () => {
-      toast.success('Asset updated successfully');
+    onSuccess: (res) => {
+      if (res.data?.qrWarning) {
+        toast.error(res.data.message);
+      } else {
+        toast.success('Asset updated successfully');
+      }
       closeModal();
       queryClient.invalidateQueries(['assets', eventId]);
       queryClient.invalidateQueries(['qrCodes']);

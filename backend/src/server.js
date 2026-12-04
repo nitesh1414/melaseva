@@ -14,6 +14,7 @@ const fs = require('fs');
 const config = require('./config');
 const connectDB = require('./config/database');
 const logger = require('./utils/logger');
+const { syncAssetQRs } = require('./utils/qrHelper');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 
 // Create Express app
@@ -176,6 +177,17 @@ const startServer = async () => {
   try {
     // Connect to MongoDB
     await connectDB();
+
+    // Self-heal QR codes once at startup: backfill QRs for assets that lack
+    // one (e.g. seeded / legacy data) and remove orphan QRs, so QR Code
+    // Management always lists every asset's QR. Runs in the background.
+    syncAssetQRs()
+      .then((r) => {
+        if (r.created || r.repaired || r.orphansRemoved) {
+          logger.info(`Startup QR sync: ${r.created} generated, ${r.repaired} links repaired, ${r.orphansRemoved} orphans removed`);
+        }
+      })
+      .catch((err) => logger.error('Startup QR sync failed:', err));
 
     // Start server
     server.listen(config.PORT, '0.0.0.0', () => {
