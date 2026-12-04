@@ -18,7 +18,11 @@ const qrCodeSchema = new mongoose.Schema({
     ref: 'Event',
     required: true,
   },
-  // GPS location captured at pole - optional (can be added later)
+  // GPS location captured at pole - optional (can be added later).
+  // IMPORTANT: `coordinates` must NOT default to [] — an empty/partial
+  // `location` (e.g. { coordinates: [] } with no type) is rejected by the
+  // sparse 2dsphere index ("Can't extract geo keys"). `default: undefined`
+  // keeps `location` absent until valid GeoJSON is explicitly set.
   location: {
     type: {
       type: String,
@@ -26,6 +30,7 @@ const qrCodeSchema = new mongoose.Schema({
     },
     coordinates: {
       type: [Number], // [longitude, latitude] — required only if type is 'Point'
+      default: undefined,
     },
   },
   gpsAccuracy: {

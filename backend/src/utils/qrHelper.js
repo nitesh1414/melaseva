@@ -7,6 +7,17 @@ const Event = require('../models/Event');
 const config = require('../config');
 const logger = require('./logger');
 
+// A location is only valid for the 2dsphere index when it is full GeoJSON
+// Point: { type: 'Point', coordinates: [lng, lat] }. Anything else (absent is
+// fine — the index is sparse) must not be written.
+function isValidGeoJSON(loc) {
+  return !!loc
+    && loc.type === 'Point'
+    && Array.isArray(loc.coordinates)
+    && loc.coordinates.length === 2
+    && loc.coordinates.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+
 // Last QR generation failure, surfaced by GET /api/qr-codes/health so a
 // broken environment (DB index, permissions, ...) is diagnosable instead of
 // silently producing assets with "No QR".
@@ -52,7 +63,21 @@ async function ensureAssetQR(asset, eventDoc, userId) {
     return null;
   }
 
-  // 1. Upsert QR document — bound to this asset (source of truth for the list)
+  // Heal a malformed `location` on an existing doc (e.g. { coordinates: [] }
+  // with no type) before updating — otherwise the 2dsphere index rejects the
+  // write. $unset removes the bad index entry; valid GeoJSON is left intact.
+  if (existing && existing.location && !isValidGeoJSON(existing.location)) {
+    await QRCodeModel.findByIdAndUpdate(existing._id, { $unset: { location: '' } });
+    logger.info(`QR ${code}: removed malformed location so the 2dsphere index accepts the update`);
+  }
+
+  // 1. Upsert QR document — bound to this asset (source of truth for the list).
+  //    NOTE: `setDefaultsOnInsert` is deliberately NOT used. It would apply the
+  //    schema's array default and write `location: { coordinates: [] }` (no
+  //    type), which the sparse 2dsphere index rejects with "Can't extract geo
+  //    keys" — leaving the asset with no QR. We set the defaults we need
+  //    explicitly and never touch `location` here (GIS tagging sets it later
+  //    with valid GeoJSON; an absent location is skipped by the sparse index).
   const qrDoc = await QRCodeModel.findOneAndUpdate(
     { code },
     {
@@ -75,9 +100,12 @@ async function ensureAssetQR(asset, eventDoc, userId) {
       $setOnInsert: {
         createdBy: userId,
         installationStatus: 'GENERATED',
+        status: 'ACTIVE',
+        isDeleted: false,
+        scanCount: 0,
       },
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, new: true }
   );
 
   // 2. Link back on the asset — targeted $set, and keep the in-memory doc in
