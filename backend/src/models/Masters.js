@@ -151,7 +151,7 @@ const auditLogSchema = new mongoose.Schema({
     required: true,
     enum: [
       'CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT',
-      'ASSIGN', 'REASSIGN', 'ESCALATE', 'CLOSE', 'REOPEN',
+      'ASSIGN', 'REASSIGN', 'REASSIGN_DEPARTMENT', 'ESCALATE', 'CLOSE', 'REOPEN',
       'EXPORT', 'IMPORT', 'VERIFY', 'APPROVE', 'REJECT',
     ],
   },
