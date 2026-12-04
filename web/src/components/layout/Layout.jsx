@@ -7,6 +7,7 @@ import {
   FiLogOut, FiGrid, FiMapPin, FiBarChart2, FiBox, FiBell,
   FiChevronLeft, FiChevronRight, FiBriefcase
 } from 'react-icons/fi';
+import NotificationPanel from '../NotificationPanel';
 
 const navigation = [
   { name: 'dashboard', path: '/dashboard', icon: FiHome },
@@ -45,6 +46,7 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(() => {
     return localStorage.getItem('sidebarCollapsed') === 'true';
   });
+  const [showNotifications, setShowNotifications] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('sidebarCollapsed', collapsed);
@@ -206,7 +208,10 @@ export default function Layout() {
               </button>
 
               {/* Notification bell */}
-              <button className="relative text-gray-500 hover:text-gray-700">
+              <button 
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="relative text-gray-500 hover:text-gray-700"
+              >
                 <FiBell size={20} />
                 <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-white text-xs flex items-center justify-center">
                   3
@@ -243,6 +248,11 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <NotificationPanel 
+        isOpen={showNotifications} 
+        onClose={() => setShowNotifications(false)} 
+      />
     </div>
   );
 }
