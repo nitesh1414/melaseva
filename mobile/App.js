@@ -140,6 +140,7 @@ function OfficerNavigator({ onLogout }) {
       <OfficerStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: t('assetDetails') }} />
       <OfficerStack.Screen name="GISTag" component={GISTagScreen} options={{ title: t('gisTagAsset') }} />
       <OfficerStack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: t('scanQR') }} />
+      <OfficerStack.Screen name="RegisterComplaint" component={RegisterComplaintScreen} options={{ title: t('registerComplaint') }} />
     </OfficerStack.Navigator>
   );
 }
@@ -159,6 +160,7 @@ function SurveyorNavigator({ onLogout }) {
       <SurveyorStack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: t('scanQR') }} />
       <SurveyorStack.Screen name="GISTag" component={GISTagScreen} options={{ title: t('gisTagAsset') }} />
       <SurveyorStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: t('assetDetails') }} />
+      <SurveyorStack.Screen name="RegisterComplaint" component={RegisterComplaintScreen} options={{ title: t('registerComplaint') }} />
       <SurveyorStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: t('smartMap') }} />
     </SurveyorStack.Navigator>
   );
@@ -241,6 +243,8 @@ export default function App() {
               <RootStack.Screen name="Public" component={PublicTabNavigator} />
               <RootStack.Screen name="AssetInfo" component={AssetInfoScreen}
                 options={{ headerShown: true, title: 'Asset Details', ...headerOptions }} />
+              <RootStack.Screen name="RegisterComplaint" component={RegisterComplaintScreen}
+                options={{ headerShown: true, title: 'Register Complaint', ...headerOptions }} />
             </>
           )}
 

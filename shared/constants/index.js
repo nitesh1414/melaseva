@@ -85,6 +85,10 @@ const SLA_DEFAULTS = {
   LOW: 24,       // 24 hours
 };
 
+// Maximum distance (meters) between the reporter's device GPS and the
+// GIS-tagged QR/asset location for a public complaint to be accepted.
+const COMPLAINT_LOCATION_RADIUS_METERS = 50;
+
 // Supported Languages
 const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English' },
@@ -113,6 +117,7 @@ module.exports = {
   DEFAULT_DEPARTMENTS,
   DEFAULT_COMPLAINT_CATEGORIES,
   SLA_DEFAULTS,
+  COMPLAINT_LOCATION_RADIUS_METERS,
   SUPPORTED_LANGUAGES,
   NOTIFICATION_TYPES,
 };

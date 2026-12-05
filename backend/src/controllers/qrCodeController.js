@@ -2,6 +2,8 @@ const QRCodeModel = require('../models/QRCode');
 const Asset = require('../models/Asset');
 const { AuditLog } = require('../models/Masters');
 const { syncAssetQRs, getQRHealth, recordQRError } = require('../utils/qrHelper');
+const { COMPLAINT_LOCATION_RADIUS_METERS } = require('../../../shared/constants');
+const { pointFromGeoJSON } = require('../utils/geoUtils');
 const logger = require('../utils/logger');
 
 // GET /api/qr-codes/health — diagnostics + on-demand repair.
@@ -212,19 +214,27 @@ exports.getAssetByQRCode = async (req, res) => {
     qrCode.lastScannedAt = new Date();
     await qrCode.save();
 
-    // Build response with GPS from QR code (primary source)
+    // Build response with the GIS-tagged GPS (QR is primary, asset fallback —
+    // gisTagAsset keeps both in sync). Invalid/empty points are treated as absent.
+    const qrPoint = pointFromGeoJSON(qrCode.location);
+    const assetPoint = qrCode.asset ? pointFromGeoJSON(qrCode.asset.location) : null;
+    const taggedPoint = qrPoint || assetPoint;
+
     const response = {
       qrCode: {
         code: qrCode.code,
         poleNumber: qrCode.poleNumber,
         url: qrCode.url,
       },
-      // GPS location from QR code (null if not set)
-      location: qrCode.location ? {
+      // GIS-tagged location (null until staff tags the QR on-site)
+      location: taggedPoint ? {
         type: 'Point',
-        coordinates: qrCode.location.coordinates,
+        coordinates: [taggedPoint.longitude, taggedPoint.latitude],
         accuracy: qrCode.gpsAccuracy,
       } : null,
+      gisTagged: !!taggedPoint,
+      // Public complaints must be raised within this radius of the tagged point
+      complaintRadiusMeters: COMPLAINT_LOCATION_RADIUS_METERS,
       label: qrCode.label,
       event: qrCode.event,
     };

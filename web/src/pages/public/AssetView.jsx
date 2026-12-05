@@ -111,7 +111,9 @@ export default function AssetView() {
                 <div className="border-t pt-2 mt-2">
                   <div className="flex justify-between"><span className="text-gray-500">Asset ID:</span><span className="font-mono font-semibold">{asset.assetId}</span></div>
                 </div>
+                {asset.name && <div className="flex justify-between"><span className="text-gray-500">Name:</span><span className="font-medium text-right">{asset.name}</span></div>}
                 <div className="flex justify-between"><span className="text-gray-500">Type:</span><span className="font-medium">{asset.assetType?.replace(/_/g, ' ')}</span></div>
+                {asset.address?.text && <div className="flex justify-between"><span className="text-gray-500">Address:</span><span className="font-medium text-right">{asset.address.text}</span></div>}
                 {asset.road && <div className="flex justify-between"><span className="text-gray-500">Road:</span><span className="font-medium">{asset.road?.name}</span></div>}
                 {asset.sector && <div className="flex justify-between"><span className="text-gray-500">Sector:</span><span className="font-medium">{asset.sector?.name}</span></div>}
                 {asset.department && <div className="flex justify-between"><span className="text-gray-500">Department:</span><span className="font-medium">{asset.department?.name}</span></div>}
@@ -135,21 +137,35 @@ export default function AssetView() {
         {lat && lng && (
           <div className="card p-0 overflow-hidden rounded-lg" style={{ height: '200px' }}>
             <GoogleMapView
-              markers={[{ lat, lng, label: asset.assetId || asset.poleNumber }]}
+              markers={[{ lat, lng, label: asset?.assetId || asset?.poleNumber || code }]}
               zoom={17}
               height="200px"
             />
           </div>
         )}
 
+        {/* 50 m complaint radius hint (only when the QR is GIS-tagged) */}
+        {lat && lng && (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start text-sm text-blue-800">
+            <FiInfo className="mr-2 mt-0.5 flex-shrink-0" />
+            <span>Complaints for this QR can be registered only within <strong>{assetData.complaintRadiusMeters || 50} m</strong> of this GIS-tagged location. Your device location is verified when you submit.</span>
+          </div>
+        )}
+
         {/* Action Buttons */}
         <div className="grid grid-cols-2 gap-3">
-          <Link to={`/complaint/register?asset=${asset._id}&code=${code}`} className="btn-danger py-3 text-center flex items-center justify-center">
+          <Link to={`/complaint/register?${asset?._id ? `asset=${asset._id}&` : ''}code=${code}`} className="btn-danger py-3 text-center flex items-center justify-center">
             <FiAlertCircle className="mr-2" /> {t('registerComplaint')}
           </Link>
-          <a href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`} target="_blank" rel="noopener noreferrer" className="btn-primary py-3 text-center flex items-center justify-center">
-            <FiNavigation className="mr-2" /> Get Directions
-          </a>
+          {lat && lng ? (
+            <a href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`} target="_blank" rel="noopener noreferrer" className="btn-primary py-3 text-center flex items-center justify-center">
+              <FiNavigation className="mr-2" /> Get Directions
+            </a>
+          ) : (
+            <span className="btn-primary py-3 text-center flex items-center justify-center opacity-50 cursor-not-allowed">
+              <FiNavigation className="mr-2" /> Get Directions
+            </span>
+          )}
           <Link to="/map" className="btn-secondary py-3 text-center flex items-center justify-center col-span-2">
             <FiCompass className="mr-2" /> {t('nearbyFacilities')}
           </Link>

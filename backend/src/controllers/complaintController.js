@@ -5,6 +5,7 @@ const { SLARule, AuditLog, Notification } = require('../models/Masters');
 const { COMPLAINT_STATUS, COMPLAINT_PRIORITY } = require('../../../shared/constants');
 const logger = require('../utils/logger');
 const { sendNotification } = require('../services/notificationService');
+const { verifyComplaintLocation } = require('../services/locationVerificationService');
 
 // Generate complaint number
 const generateComplaintNumber = async (eventId) => {
@@ -81,22 +82,28 @@ exports.createComplaint = async (req, res) => {
 
     const complaintNumber = await generateComplaintNumber(event);
     
-    // Get asset details for location
-    let locationData = null;
-    let assetDoc = null;
-    if (asset) {
-      assetDoc = await Asset.findById(asset);
-      if (assetDoc) {
-        locationData = assetDoc.location;
-      }
+    // Verify the reporter's GPS against the GIS-tagged QR/asset location (50 m rule)
+    let userLocation = req.body.userLocation || null;
+    if (typeof userLocation === 'string') {
+      try { userLocation = JSON.parse(userLocation); } catch (e) { userLocation = null; }
+    }
+    const verification = await verifyComplaintLocation({ assetId: asset, userLocation });
+    if (!verification.ok && !req.user) {
+      // Public (unauthenticated) callers must register on-site; staff may
+      // register remotely on a citizen's behalf (verification is recorded only).
+      return res.status(400).json({
+        success: false,
+        code: verification.code,
+        message: verification.message,
+        data: verification.data,
+      });
     }
 
-    // Get user's GPS if provided
-    const userLocation = req.body.userLocation || null;
-    const location = locationData || (userLocation ? {
-      type: 'Point',
-      coordinates: [userLocation.longitude, userLocation.latitude],
-    } : null);
+    // Public complaints store the reporter's verified GPS; staff complaints
+    // keep the asset location as primary (they may be filed remotely).
+    const location = req.user
+      ? (verification.assetDoc?.location || verification.location)
+      : (verification.location || verification.assetDoc?.location || null);
 
     // Get SLA
     const sla = await getSLADeadline(event, department, priority || COMPLAINT_PRIORITY.MEDIUM);
@@ -113,6 +120,8 @@ exports.createComplaint = async (req, res) => {
       priority: priority || COMPLAINT_PRIORITY.MEDIUM,
       status: COMPLAINT_STATUS.NEW,
       location,
+      locationVerified: verification.locationVerified,
+      locationVerification: verification.locationVerification,
       source: source || (req.user ? 'MOBILE' : 'WEB'),
       sla,
       statusHistory: [{
@@ -799,13 +808,22 @@ exports.createPublicComplaint = async (req, res) => {
 
     if (asset) complaintData.asset = asset;
 
-    // Set location from QR/asset or user GPS
-    if (userLocation?.latitude && userLocation?.longitude) {
-      complaintData.location = {
-        type: 'Point',
-        coordinates: [parseFloat(userLocation.longitude), parseFloat(userLocation.latitude)],
-      };
+    // 50 m proximity check: the reporter's device GPS must match the
+    // GIS-tagged QR/asset coordinates (tagged on-site by staff).
+    const verification = await verifyComplaintLocation({ assetId: asset, userLocation });
+    if (!verification.ok) {
+      return res.status(400).json({
+        success: false,
+        code: verification.code,
+        message: verification.message,
+        data: verification.data,
+      });
     }
+
+    // Store the reporter's actual GPS (verified against the tag when present)
+    if (verification.location) complaintData.location = verification.location;
+    complaintData.locationVerified = verification.locationVerified;
+    complaintData.locationVerification = verification.locationVerification;
 
     const complaint = new Complaint(complaintData);
 

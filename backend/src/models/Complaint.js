@@ -65,6 +65,20 @@ const complaintSchema = new mongoose.Schema({
       type: [Number], // [longitude, latitude]
     },
   },
+  // Proximity verification against the GIS-tagged QR/asset location (50 m rule)
+  locationVerified: {
+    type: Boolean,
+    default: false,
+  },
+  locationVerification: {
+    distanceMeters: { type: Number },
+    radiusMeters: { type: Number },
+    checkedAt: { type: Date },
+    method: { type: String }, // 'QR_GIS_MATCH'
+    taggedCoordinates: { type: [Number] }, // [lng, lat] of the GIS tag
+    reporterCoordinates: { type: [Number] }, // [lng, lat] of the device GPS
+    reason: { type: String }, // why not verified: NO_ASSET | ASSET_NOT_TAGGED | NO_REPORTER_GPS | OUT_OF_RANGE
+  },
   address: {
     road: { type: mongoose.Schema.Types.ObjectId, ref: 'Road' },
     sector: { type: mongoose.Schema.Types.ObjectId, ref: 'Sector' },

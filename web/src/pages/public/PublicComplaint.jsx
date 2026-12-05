@@ -5,6 +5,7 @@ import api, { complaintAPI, qrCodeAPI } from '../../services/api';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { FiAlertCircle, FiCheckCircle, FiMapPin, FiArrowLeft, FiCamera, FiX, FiImage, FiUpload } from 'react-icons/fi';
+import { haversineMeters, pointFromGeoJSON, DEFAULT_COMPLAINT_RADIUS_M } from '../../utils/geo';
 
 export default function PublicComplaint() {
   const [searchParams] = useSearchParams();
@@ -80,6 +81,15 @@ export default function PublicComplaint() {
   });
 
   const displayCategories = categories || allCategories || [];
+
+  // GIS-tagged point from the scanned QR — the target for the 50 m rule.
+  // The reporter's own device GPS must be within `radius` of this point.
+  const taggedPoint = pointFromGeoJSON(qrData?.location) || pointFromGeoJSON(qrData?.asset?.location);
+  const radius = qrData?.complaintRadiusMeters || DEFAULT_COMPLAINT_RADIUS_M;
+  const distanceToAsset = taggedPoint && userLocation
+    ? haversineMeters(taggedPoint.latitude, taggedPoint.longitude, userLocation.latitude, userLocation.longitude)
+    : null;
+  const withinRange = distanceToAsset != null && distanceToAsset <= radius;
 
   // Camera functions
   const openCamera = async () => {
@@ -228,10 +238,20 @@ export default function PublicComplaint() {
       return;
     }
 
-    // Determine location: QR location > user GPS location
-    const finalLocation = qrData?.location?.coordinates
-      ? { latitude: qrData.location.coordinates[1], longitude: qrData.location.coordinates[0] }
-      : userLocation || null;
+    // 50 m rule: the reporter must be on-site. The backend re-checks this
+    // against the GIS-tagged QR coordinates and is authoritative.
+    if (taggedPoint && !userLocation) {
+      toast.error(`Please allow location access — complaints for this QR must be registered within ${radius} m of the asset`);
+      return;
+    }
+    if (taggedPoint && distanceToAsset > radius) {
+      toast.error(`You are ${Math.round(distanceToAsset)} m from the asset. Move within ${radius} m of the QR code and try again.`);
+      return;
+    }
+
+    // Always send the reporter's own device GPS — never substitute the QR's
+    // location, or the proximity verification would be meaningless.
+    const finalLocation = userLocation || null;
 
     // Build multipart form data if we have photos
     if (photos.length > 0) {
@@ -398,6 +418,44 @@ export default function PublicComplaint() {
           )}
         </div>
 
+        {/* 50 m proximity verification against the GIS-tagged QR location */}
+        {taggedPoint && (
+          distanceToAsset == null ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 flex items-start">
+              <FiMapPin className="text-amber-600 mr-2 mt-0.5 flex-shrink-0" />
+              <div className="text-sm text-amber-800">
+                <p className="font-medium">Location verification required</p>
+                <p>Allow location access and stay within <strong>{radius} m</strong> of the QR code to register this complaint.</p>
+              </div>
+            </div>
+          ) : withinRange ? (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4 flex items-start">
+              <FiCheckCircle className="text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+              <div className="text-sm text-green-800">
+                <p className="font-medium">Location verified — {Math.round(distanceToAsset)} m from the asset</p>
+                <p>You are within the allowed {radius} m radius of the GIS-tagged QR location.</p>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4 flex items-start">
+              <FiAlertCircle className="text-red-600 mr-2 mt-0.5 flex-shrink-0" />
+              <div className="text-sm text-red-800">
+                <p className="font-medium">Too far from the asset — {Math.round(distanceToAsset)} m away</p>
+                <p>Complaints for this QR can only be registered within <strong>{radius} m</strong> of its GIS-tagged location. Please move closer and refresh your location.</p>
+                <button type="button" onClick={() => {
+                  if (!navigator.geolocation) return;
+                  setLocating(true);
+                  navigator.geolocation.getCurrentPosition(
+                    (pos) => { setUserLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy }); setLocating(false); },
+                    () => setLocating(false),
+                    { enableHighAccuracy: true, timeout: 10000 }
+                  );
+                }} className="mt-2 text-xs font-semibold underline">Refresh my location</button>
+              </div>
+            </div>
+          )
+        )}
+
         <form onSubmit={handleSubmit} className="card space-y-4">
           <div>
             <label className="label">{t('name')} *</label>
@@ -498,7 +556,11 @@ export default function PublicComplaint() {
             <p className="text-xs text-gray-400 mt-2">Photos are optional. GPS location will be embedded automatically.</p>
           </div>
 
-          <button type="submit" className="w-full btn-primary py-3 text-lg">{t('submit')} Complaint</button>
+          <button type="submit"
+            disabled={!!taggedPoint && distanceToAsset != null && !withinRange}
+            className={`w-full btn-primary py-3 text-lg ${taggedPoint && distanceToAsset != null && !withinRange ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            {t('submit')} Complaint
+          </button>
         </form>
 
         <div className="mt-4 text-center">

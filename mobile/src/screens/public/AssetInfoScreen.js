@@ -20,6 +20,8 @@ export default function AssetInfoScreen({ route, navigation }) {
   const [assetData, setAssetData] = useState(asset?.assetId ? asset : null);
   const [loading, setLoading] = useState(true);
   const [isStaff, setIsStaff] = useState(false);
+  // QR scan metadata: tagged GPS, allowed complaint radius, QR code string
+  const [scanMeta, setScanMeta] = useState(null);
 
   useEffect(() => {
     navigation.setOptions({
@@ -30,38 +32,59 @@ export default function AssetInfoScreen({ route, navigation }) {
 
   useEffect(() => {
     (async () => {
+      let staff = false;
       try {
         const token = await SecureStore.getItemAsync('userToken');
         const userJson = await SecureStore.getItemAsync('userData');
         const role = userJson ? JSON.parse(userJson)?.role : null;
-        setIsStaff(!!token && STAFF_ROLES.includes(role));
+        staff = !!token && STAFF_ROLES.includes(role);
+        setIsStaff(staff);
       } catch (e) { setIsStaff(false); }
+      loadAsset(staff);
     })();
-    loadAsset();
   }, []);
 
-  const loadAsset = async () => {
+  const loadAsset = async (staff) => {
     setLoading(true);
     try {
       const mongoId = asset?._id || asset?.qrData?.id;
-      const code = asset?.qrCode || asset?.qrData?.code;
+      const code = (typeof asset?.qrCode === 'string' ? asset.qrCode : asset?.qrCode?.code)
+        || asset?.qrData?.code;
 
-      if (mongoId && String(mongoId).match(/^[a-f\d]{24}$/i)) {
+      if (staff && mongoId && String(mongoId).match(/^[a-f\d]{24}$/i)) {
+        // Staff: full authenticated asset record
         const response = await api.get(`/assets/${mongoId}`);
         if (response.data.success) setAssetData(response.data.data);
       } else if (code) {
+        // Public: the scan endpoint returns ALL info linked to the QR
+        // (asset details, GIS-tagged GPS, event, allowed complaint radius)
         const response = await api.get(`/qr-codes/scan/${encodeURIComponent(code)}`);
-        if (response.data.success && response.data.data?.asset) {
-          setAssetData(response.data.data.asset);
-        } else if (response.data.success) {
-          // QR exists but not bound to an asset yet
-          setAssetData({
-            assetId: response.data.data.qrCode?.code,
-            name: `Pole #${response.data.data.qrCode?.poleNumber || ''}`,
-            assetType: 'QR_CODE',
-            location: response.data.data.location,
-            status: 'UNVERIFIED',
+        if (response.data.success) {
+          const data = response.data.data;
+          setScanMeta({
+            code: data.qrCode?.code || code,
+            poleNumber: data.qrCode?.poleNumber,
+            location: data.location,
+            radius: data.complaintRadiusMeters,
+            event: data.event,
           });
+          if (data.asset) {
+            setAssetData({
+              ...data.asset,
+              location: data.asset.location || data.location,
+              address: data.asset.address || (data.label?.address ? { text: data.label.address } : undefined),
+            });
+          } else {
+            // QR exists but not bound to an asset yet
+            setAssetData({
+              assetId: data.qrCode?.code,
+              name: `Pole #${data.qrCode?.poleNumber || ''}`,
+              assetType: 'QR_CODE',
+              location: data.location,
+              address: data.label?.address ? { text: data.label.address } : undefined,
+              status: 'UNVERIFIED',
+            });
+          }
         }
       } else if (asset?.assetId) {
         setAssetData(asset);
@@ -151,6 +174,27 @@ export default function AssetInfoScreen({ route, navigation }) {
             <Text style={styles.detailValue}>{assetData.sector?.name || assetData.sector}</Text>
           </View>
         )}
+        {assetData.road && (
+          <View style={styles.detailRow}>
+            <Ionicons name="navigate" size={16} color="#64748b" />
+            <Text style={styles.detailLabel}>Road:</Text>
+            <Text style={styles.detailValue}>{assetData.road?.name || assetData.road}</Text>
+          </View>
+        )}
+        {(assetData.poleNumber || scanMeta?.poleNumber) && (
+          <View style={styles.detailRow}>
+            <Ionicons name="flag" size={16} color="#64748b" />
+            <Text style={styles.detailLabel}>Pole #:</Text>
+            <Text style={styles.detailValue}>{assetData.poleNumber || scanMeta?.poleNumber}</Text>
+          </View>
+        )}
+        {(scanMeta?.code || assetData.qrCode?.code) && (
+          <View style={styles.detailRow}>
+            <Ionicons name="qr-code" size={16} color="#64748b" />
+            <Text style={styles.detailLabel}>QR Code:</Text>
+            <Text style={styles.detailValue}>{scanMeta?.code || assetData.qrCode?.code}</Text>
+          </View>
+        )}
         {assetData.installationDate && (
           <View style={styles.detailRow}>
             <Ionicons name="calendar" size={16} color="#64748b" />
@@ -181,6 +225,12 @@ export default function AssetInfoScreen({ route, navigation }) {
             <Text style={styles.coords}>
               {assetData.location.coordinates[1]?.toFixed(6)}, {assetData.location.coordinates[0]?.toFixed(6)}
             </Text>
+            <View style={styles.radiusHint}>
+              <Ionicons name="radio" size={15} color="#1d4ed8" />
+              <Text style={styles.radiusHintText}>
+                {t('complaintRadiusHint')}: {scanMeta?.radius || 50} m
+              </Text>
+            </View>
           </>
         ) : (
           <Text style={styles.coords}>{t('noLocation')}</Text>
@@ -200,7 +250,13 @@ export default function AssetInfoScreen({ route, navigation }) {
         )}
         <TouchableOpacity
           style={styles.actionBtn}
-          onPress={() => navigation.navigate('Register', { assetId: assetData._id })}
+          onPress={() => navigation.navigate('RegisterComplaint', {
+            assetId: assetData._id,
+            qrCode: scanMeta?.code || assetData.qrCode?.code || (typeof asset?.qrCode === 'string' ? asset.qrCode : undefined),
+            asset: assetData,
+            qrLocation: scanMeta?.location || assetData.location,
+            radiusMeters: scanMeta?.radius,
+          })}
         >
           <Ionicons name="alert-circle" size={20} color="#fff" />
           <Text style={styles.actionBtnText}>{t('reportIssue')}</Text>
@@ -241,6 +297,11 @@ const styles = StyleSheet.create({
   },
   mapBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
   coords: { fontSize: 12, color: '#94a3b8', marginTop: 8 },
+  radiusHint: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#eff6ff', borderRadius: 8, padding: 10, marginTop: 10,
+  },
+  radiusHintText: { fontSize: 12, color: '#1d4ed8', flex: 1, lineHeight: 17 },
   actions: { padding: 16 },
   actionBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

@@ -31,7 +31,9 @@ const publicUpload = multer({
 
 // Public routes (no auth)
 router.post('/public', publicUpload, createPublicComplaint);
-router.post('/', uploadComplaintPhoto, createComplaint);
+// optionalAuth: staff tokens are recognized (remote registration allowed,
+// proximity recorded); anonymous callers get the strict 50 m GPS check.
+router.post('/', optionalAuth, uploadComplaintPhoto, createComplaint);
 router.get('/track', trackComplaint);
 router.get('/track/:complaintNumber', (req, res) => {
   req.query = { ...req.query, complaintNumber: req.params.complaintNumber };

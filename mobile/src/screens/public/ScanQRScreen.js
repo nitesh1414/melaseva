@@ -104,7 +104,7 @@ export default function ScanQRScreen({ navigation }) {
 
     // Unknown plain text
     Alert.alert(t('scanQR'), data, [
-      { text: t('registerComplaint'), onPress: () => { navigation.navigate('Register', { qrData: data }); resetScan(); } },
+      { text: t('registerComplaint'), onPress: () => { navigation.navigate('RegisterComplaint', { qrData: data }); resetScan(); } },
       { text: t('scanAgain'), onPress: resetScan },
     ]);
   };
