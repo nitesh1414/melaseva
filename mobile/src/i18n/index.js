@@ -127,6 +127,7 @@ const translations = {
     locationRequiredTitle: 'Location required',
     complaintRadiusHint: 'Complaints can be registered only within this distance of the GIS-tagged location',
     qrAssetInfo: 'QR Asset Information',
+    qrOnlyHint: 'QR not linked to an asset yet — the tag is saved on the QR itself',
     // Track
     trackYourComplaint: 'Track Your Complaint',
     enterComplaintIdDesc: 'Enter your complaint ID to check its current status',
@@ -288,6 +289,7 @@ const translations = {
     locationRequiredTitle: 'स्थान आवश्यक',
     complaintRadiusHint: 'शिकायत केवल GIS-टैग स्थान से इस दूरी के भीतर दर्ज की जा सकती है',
     qrAssetInfo: 'QR संपत्ति जानकारी',
+    qrOnlyHint: 'QR अभी किसी संपत्ति से जुड़ा नहीं है — टैग QR पर ही सहेजा जाएगा',
     // Track
     trackYourComplaint: 'अपनी शिकायत ट्रैक करें',
     enterComplaintIdDesc: 'वर्तमान स्थिति देखने के लिए अपनी शिकायत आईडी दर्ज करें',
@@ -449,6 +451,7 @@ const translations = {
     locationRequiredTitle: 'स्थान आवश्यक',
     complaintRadiusHint: 'तक्रार फक्त GIS-टॅग स्थानापासून या अंतरात नोंदवता येते',
     qrAssetInfo: 'QR मालमत्ता माहिती',
+    qrOnlyHint: 'QR अद्याप मालमत्तेशी जोडलेला नाही — टॅग QR वरच जतन होईल',
     // Track
     trackYourComplaint: 'तुमची तक्रार ट्रॅक करा',
     enterComplaintIdDesc: 'सध्याची स्थिती पाहण्यासाठी तुमची तक्रार आयडी प्रविष्ट करा',

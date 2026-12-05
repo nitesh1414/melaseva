@@ -3,7 +3,8 @@ const Asset = require('../models/Asset');
 const { AuditLog } = require('../models/Masters');
 const { syncAssetQRs, getQRHealth, recordQRError } = require('../utils/qrHelper');
 const { COMPLAINT_LOCATION_RADIUS_METERS } = require('../../../shared/constants');
-const { pointFromGeoJSON } = require('../utils/geoUtils');
+const { pointFromGeoJSON, isValidLatLng } = require('../utils/geoUtils');
+const { gisTagAsset } = require('./assetController');
 const logger = require('../utils/logger');
 
 // GET /api/qr-codes/health — diagnostics + on-demand repair.
@@ -274,6 +275,90 @@ exports.getAssetByQRCode = async (req, res) => {
 };
 
 // GET /api/qr-codes/:id
+/**
+ * GIS-tag ANY QR code by its code string (the staff mobile scan flow).
+ *   PUT /qr-codes/:code/gis-tag  { latitude, longitude, gpsAccuracy, address:{text} }
+ * - QR bound to an asset → delegates to gisTagAsset so the asset, its GPS,
+ *   gisTag badge, status and the linked QR all stay in sync.
+ * - QR not bound yet (pole-only) → tags the QR itself, so a later public
+ *   scan still resolves the tagged location.
+ */
+exports.gisTagQRCode = async (req, res) => {
+  try {
+    const { code } = req.params;
+    const { gpsAccuracy, address } = req.body;
+
+    let lat = parseFloat(req.body.latitude);
+    let lng = parseFloat(req.body.longitude);
+    if ((!Number.isFinite(lat) || !Number.isFinite(lng)) && Array.isArray(req.body.location?.coordinates)) {
+      lng = parseFloat(req.body.location.coordinates[0]);
+      lat = parseFloat(req.body.location.coordinates[1]);
+    }
+    if (!isValidLatLng(lat, lng)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid latitude and longitude are required for GIS tagging',
+      });
+    }
+
+    const qrCode = await QRCodeModel.findOne({ code, isDeleted: false, status: 'ACTIVE' });
+    if (!qrCode) {
+      return res.status(404).json({ success: false, message: 'QR code not found' });
+    }
+
+    // Bound QR → tag through the asset (single source of truth, keeps sync)
+    if (qrCode.asset) {
+      req.params.id = qrCode.asset.toString();
+      return gisTagAsset(req, res);
+    }
+
+    // Unbound (pole-only) QR → tag the QR itself
+    const shortAddress = (address?.text || req.body.shortAddress || '').trim();
+    qrCode.location = { type: 'Point', coordinates: [lng, lat] };
+    if (gpsAccuracy) qrCode.gpsAccuracy = parseFloat(gpsAccuracy);
+    if (shortAddress) {
+      qrCode.label = { ...(qrCode.label || {}), address: shortAddress };
+    }
+    qrCode.gisTag = {
+      tagged: true,
+      taggedBy: req.user._id,
+      taggedAt: new Date(),
+      address: shortAddress,
+    };
+    qrCode.updatedBy = req.user._id;
+    await qrCode.save();
+
+    await AuditLog.create({
+      user: req.user._id,
+      action: 'UPDATE',
+      module: 'QR_CODE',
+      recordId: qrCode._id,
+      recordModel: 'QRCode',
+      description: `QR ${code} GIS-tagged at ${lat.toFixed(6)}, ${lng.toFixed(6)} (unbound)`,
+      event: qrCode.event,
+      ipAddress: req.ip,
+    });
+
+    res.json({
+      success: true,
+      message: 'GIS tag saved successfully',
+      data: {
+        qrCode: {
+          code: qrCode.code,
+          poleNumber: qrCode.poleNumber,
+          location: qrCode.location,
+          gpsAccuracy: qrCode.gpsAccuracy,
+          gisTag: qrCode.gisTag,
+        },
+        gisTagged: true,
+      },
+    });
+  } catch (error) {
+    logger.error('GIS tag QR code error:', error);
+    res.status(500).json({ success: false, message: 'Failed to save GIS tag' });
+  }
+};
+
 exports.getQRCode = async (req, res) => {
   try {
     const qrCode = await QRCodeModel.findById(req.params.id)

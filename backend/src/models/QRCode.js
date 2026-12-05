@@ -58,6 +58,13 @@ const qrCodeSchema = new mongoose.Schema({
     eventName: { type: String },
     address: { type: String },
   },
+  // GIS tag captured on-site by staff (also set when the bound asset is tagged)
+  gisTag: {
+    tagged: { type: Boolean, default: false },
+    taggedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    taggedAt: { type: Date },
+    address: { type: String },
+  },
   // Binding status
   bindingStatus: {
     type: String,

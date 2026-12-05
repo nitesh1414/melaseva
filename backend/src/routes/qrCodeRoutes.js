@@ -5,7 +5,7 @@ const { authorize } = require('../middleware/authorization');
 const {
   updateQRCode, markInstalled,
   getQRCodes, getQRCode, getQRCodesForMap, getAssetByQRCode, deleteQRCode,
-  getQRCodeHealth,
+  getQRCodeHealth, gisTagQRCode,
 } = require('../controllers/qrCodeController');
 
 // QR codes are generated automatically when an asset is created and are
@@ -13,6 +13,9 @@ const {
 
 // Public route - QR scan (no auth needed)
 router.get('/scan/:code', getAssetByQRCode);
+
+// Staff scan flow: GIS-tag ANY QR by its code (bound → tags the asset too)
+router.put('/:code/gis-tag', authenticate, authorize('asset:gis_tag', 'asset:update', 'qr:assign'), gisTagQRCode);
 
 // Diagnostics + on-demand repair (admin) — must precede '/:id'
 router.get('/health', authenticate, authorize('qr:manage', 'asset:manage'), getQRCodeHealth);

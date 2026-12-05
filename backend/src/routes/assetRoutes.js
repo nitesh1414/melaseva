@@ -17,7 +17,9 @@ router.post('/', authenticate, authorize('asset:create'), uploadAssetPhoto, crea
 router.get('/', authenticate, getAssets);
 router.get('/:id', authenticate, getAsset);
 router.put('/:id', authenticate, authorize('asset:update'), uploadAssetPhoto, updateAsset);
-router.put('/:id/gis-tag', authenticate, authorize('asset:update'), gisTagAsset);
+// GIS tagging is allowed for every staff role (asset:gis_tag) — scanning a
+// QR on-site and tagging it does not require full asset-edit permission.
+router.put('/:id/gis-tag', authenticate, authorize('asset:gis_tag', 'asset:update'), gisTagAsset);
 router.delete('/:id', authenticate, authorize('asset:update'), deleteAsset);
 
 module.exports = router;

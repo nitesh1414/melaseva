@@ -20,6 +20,8 @@ export default function GISTagScreen({ route, navigation }) {
   const { t, language } = useLanguage();
   const params = route.params || {};
   const [asset, setAsset] = useState(null);
+  // QR not bound to an asset yet — staff can still tag the QR itself
+  const [qrInfo, setQrInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [coords, setCoords] = useState(null);
@@ -43,6 +45,7 @@ export default function GISTagScreen({ route, navigation }) {
       const mongoId = params.assetId || params.qrData?.id;
       const code = params.code || params.qrData?.code;
       let data = null;
+      let qrOnly = null;
 
       if (mongoId && String(mongoId).match(/^[a-f\d]{24}$/i)) {
         const res = await api.get(`/assets/${mongoId}`);
@@ -57,18 +60,35 @@ export default function GISTagScreen({ route, navigation }) {
           } catch (e) {
             data = res.data.data.asset;
           }
+        } else if (res.data.success) {
+          // QR exists but is not bound to an asset — tag the QR itself
+          const d = res.data.data;
+          qrOnly = {
+            code: d.qrCode?.code || code,
+            poleNumber: d.qrCode?.poleNumber,
+            location: d.location,
+            address: d.label?.address,
+            tagged: d.gisTagged,
+          };
         }
       }
 
-      if (!data) {
+      if (!data && !qrOnly) {
         setLoadError('Asset not found for this QR code');
-      } else {
+      } else if (data) {
         setAsset(data);
+        setQrInfo(null);
         // Pre-fill existing values when re-tagging
         if (data.location?.coordinates?.length === 2) {
           setCoords({ latitude: data.location.coordinates[1], longitude: data.location.coordinates[0] });
         }
         setShortAddress(data.gisTag?.address || data.address?.text || '');
+      } else {
+        setQrInfo(qrOnly);
+        if (qrOnly.location?.coordinates?.length === 2) {
+          setCoords({ latitude: qrOnly.location.coordinates[1], longitude: qrOnly.location.coordinates[0] });
+        }
+        setShortAddress(qrOnly.address || '');
       }
     } catch (error) {
       setLoadError(error.response?.data?.message || 'Failed to load asset');
@@ -108,7 +128,11 @@ export default function GISTagScreen({ route, navigation }) {
     }
     setSaving(true);
     try {
-      const res = await api.put(`/assets/${asset._id}/gis-tag`, {
+      // Bound QR → tag via the asset; unbound QR → tag the QR itself
+      const endpoint = asset
+        ? `/assets/${asset._id}/gis-tag`
+        : `/qr-codes/${encodeURIComponent(qrInfo.code)}/gis-tag`;
+      const res = await api.put(endpoint, {
         latitude: coords.latitude,
         longitude: coords.longitude,
         gpsAccuracy: accuracy || undefined,
@@ -130,7 +154,7 @@ export default function GISTagScreen({ route, navigation }) {
     return <View style={styles.center}><ActivityIndicator size="large" color="#1d4ed8" /></View>;
   }
 
-  if (loadError || !asset) {
+  if (loadError || (!asset && !qrInfo)) {
     return (
       <View style={styles.center}>
         <Ionicons name="alert-circle" size={48} color="#f59e0b" />
@@ -145,11 +169,33 @@ export default function GISTagScreen({ route, navigation }) {
     );
   }
 
-  const alreadyTagged = asset.gisTag?.tagged;
+  const alreadyTagged = asset ? asset.gisTag?.tagged : qrInfo?.tagged;
 
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
+      {/* Unbound QR card (pole-only) */}
+      {!asset && qrInfo && (
+        <View style={styles.assetCard}>
+          <View style={styles.assetHeader}>
+            <View style={styles.assetIcon}>
+              <Ionicons name="qr-code" size={26} color="#1d4ed8" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.assetName}>Pole #{qrInfo.poleNumber || '—'}</Text>
+              <Text style={styles.assetId}>{qrInfo.code}</Text>
+              <Text style={styles.assetMeta}>{t('qrOnlyHint')}</Text>
+            </View>
+            <View style={[styles.tagBadge, { backgroundColor: alreadyTagged ? '#dcfce7' : '#fef3c7' }]}>
+              <Text style={[styles.tagBadgeText, { color: alreadyTagged ? '#166534' : '#92400e' }]}>
+                {alreadyTagged ? t('gisTagged') : t('gisPending')}
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
+
       {/* Asset card */}
+      {asset && (
       <View style={styles.assetCard}>
         <View style={styles.assetHeader}>
           <View style={styles.assetIcon}>
@@ -182,6 +228,7 @@ export default function GISTagScreen({ route, navigation }) {
           <Text style={styles.translateLinkText}>{t('translateWithGoogle')}</Text>
         </TouchableOpacity>
       </View>
+      )}
 
       {/* Step 1: GPS */}
       <View style={styles.section}>

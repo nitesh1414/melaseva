@@ -546,12 +546,18 @@ exports.gisTagAsset = async (req, res) => {
     asset.updatedBy = req.user._id;
     await asset.save();
 
-    // Keep the linked QR's GPS in sync so public scans show the location
+    // Keep the linked QR's GPS + tag badge in sync so public scans show it
     if (asset.qrCode?.id) {
       await QRCode.findByIdAndUpdate(asset.qrCode.id, {
         location: { type: 'Point', coordinates: [coords.lng, coords.lat] },
         gpsAccuracy: gpsAccuracy ? parseFloat(gpsAccuracy) : undefined,
         'label.address': shortAddress,
+        gisTag: {
+          tagged: true,
+          taggedBy: req.user._id,
+          taggedAt: new Date(),
+          address: shortAddress,
+        },
         updatedBy: req.user._id,
       });
     }
