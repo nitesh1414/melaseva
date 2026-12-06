@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, Alert, TouchableOpacity, Linking,
+  View, Text, StyleSheet, Alert, TouchableOpacity, Linking, TextInput, Platform,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +41,7 @@ export default function ScanQRScreen({ navigation }) {
   const [scanned, setScanned] = useState(false);
   const [lastScan, setLastScan] = useState(null);
   const [isStaff, setIsStaff] = useState(false);
+  const [manualCode, setManualCode] = useState('');
 
   useEffect(() => {
     if (!permission) requestPermission();
@@ -67,6 +68,38 @@ export default function ScanQRScreen({ navigation }) {
 
   const resetScan = () => { setScanned(false); setLastScan(null); };
 
+  /** Route a resolved QR payload — staff → GIS tag, public → asset info */
+  const routeParsed = (parsed) => {
+    if (isStaff) {
+      // Staff flow: scan → GIS tag (GPS + short address)
+      navigation.navigate('GISTag', {
+        assetId: parsed.id,
+        code: parsed.code,
+        qrData: parsed.qrData,
+      });
+      return;
+    }
+    // Public flow: asset info + report issue
+    navigation.navigate('AssetInfo', {
+      asset: parsed.id
+        ? { _id: parsed.id, qrData: parsed.qrData }
+        : { qrCode: parsed.code, qrData: parsed.qrData },
+    });
+  };
+
+  /** Manual code entry — camera unavailable, damaged QR, or desktop browser */
+  const handleManualSubmit = () => {
+    const raw = manualCode.trim();
+    if (!raw) return;
+    const parsed = parseQR(raw) || (/^QR-/i.test(raw) ? { code: raw.toUpperCase() } : null);
+    if (!parsed) {
+      Alert.alert(t('scanQR'), raw);
+      return;
+    }
+    setManualCode('');
+    routeParsed(parsed);
+  };
+
   const handleBarCodeScanned = ({ data }) => {
     if (scanned && lastScan === data) return;
     setScanned(true);
@@ -75,22 +108,7 @@ export default function ScanQRScreen({ navigation }) {
     const parsed = parseQR(data);
 
     if (parsed) {
-      if (isStaff) {
-        // Staff flow: scan → GIS tag (GPS + short address)
-        navigation.navigate('GISTag', {
-          assetId: parsed.id,
-          code: parsed.code,
-          qrData: parsed.qrData,
-        });
-        setTimeout(resetScan, 1500);
-        return;
-      }
-      // Public flow: asset info + report issue
-      navigation.navigate('AssetInfo', {
-        asset: parsed.id
-          ? { _id: parsed.id, qrData: parsed.qrData }
-          : { qrCode: parsed.code, qrData: parsed.qrData },
-      });
+      routeParsed(parsed);
       setTimeout(resetScan, 1500);
       return;
     }
@@ -126,6 +144,24 @@ export default function ScanQRScreen({ navigation }) {
         <TouchableOpacity style={styles.button} onPress={requestPermission}>
           <Text style={styles.buttonText}>{t('grantPermission')}</Text>
         </TouchableOpacity>
+
+        {/* Manual fallback — always available when the camera is blocked */}
+        <View style={styles.manualCard}>
+          <Text style={styles.manualLabel}>{t('enterQrCode')}</Text>
+          <TextInput
+            style={styles.manualInput}
+            placeholder={t('qrCodePlaceholder')}
+            value={manualCode}
+            onChangeText={setManualCode}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            onSubmitEditing={handleManualSubmit}
+            placeholderTextColor="#94a3b8"
+          />
+          <TouchableOpacity style={styles.button} onPress={handleManualSubmit}>
+            <Text style={styles.buttonText}>{t('openGisTag')}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -164,6 +200,25 @@ export default function ScanQRScreen({ navigation }) {
           <Text style={styles.rescanText}>{t('scanAgain')}</Text>
         </TouchableOpacity>
       )}
+
+      {/* Manual entry — browser preview, damaged QR, or unreadable print */}
+      {!scanned && (
+        <View style={styles.manualBar}>
+          <TextInput
+            style={styles.manualBarInput}
+            placeholder={t('qrCodePlaceholder')}
+            value={manualCode}
+            onChangeText={setManualCode}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            onSubmitEditing={handleManualSubmit}
+            placeholderTextColor="#cbd5e1"
+          />
+          <TouchableOpacity style={styles.manualBarBtn} onPress={handleManualSubmit}>
+            <Ionicons name="arrow-forward" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
@@ -194,9 +249,27 @@ const styles = StyleSheet.create({
   button: { backgroundColor: '#1d4ed8', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8, marginTop: 24 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   rescanBtn: {
-    position: 'absolute', bottom: 40, alignSelf: 'center',
+    position: 'absolute', bottom: 88, alignSelf: 'center',
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: '#1d4ed8', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 24,
   },
   rescanText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  manualCard: { width: '100%', marginTop: 28 },
+  manualLabel: { fontSize: 13, color: '#64748b', marginBottom: 8, textAlign: 'center' },
+  manualInput: {
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8,
+    paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1e293b',
+  },
+  manualBar: {
+    position: 'absolute', bottom: 24, left: 16, right: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+  },
+  manualBarInput: {
+    flex: 1, backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 24,
+    paddingHorizontal: 16, paddingVertical: 12, fontSize: 14, color: '#1e293b',
+  },
+  manualBarBtn: {
+    width: 46, height: 46, borderRadius: 23, backgroundColor: '#1d4ed8',
+    justifyContent: 'center', alignItems: 'center',
+  },
 });

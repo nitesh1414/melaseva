@@ -89,6 +89,21 @@ export default function OfficerDashboard({ navigation, route }) {
 
   return (
     <View style={styles.container}>
+      {/* Staff entry point: scan any QR on-site → GIS tag it */}
+      <TouchableOpacity
+        style={styles.scanBanner}
+        onPress={() => navigation.navigate('ScanQR')}
+      >
+        <View style={styles.scanBannerIcon}>
+          <Ionicons name="qr-code" size={24} color="#fff" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.scanBannerTitle}>{t('scanTagQR')}</Text>
+          <Text style={styles.scanBannerSub}>{t('scanTagQRSub')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={22} color="#fff" />
+      </TouchableOpacity>
+
       <View style={styles.filterRow}>
         <TouchableOpacity
           style={[styles.filterBtn, filter === 'assigned' && styles.filterBtnActive]}
@@ -157,6 +172,20 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, color: '#64748b' },
   empty: { alignItems: 'center', paddingTop: 60 },
   emptyText: { color: '#94a3b8', marginTop: 12, fontSize: 16 },
+  scanBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    marginHorizontal: 12, marginTop: 12, padding: 14, borderRadius: 12,
+    backgroundColor: '#1d4ed8',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15, shadowRadius: 4, elevation: 3,
+  },
+  scanBannerIcon: {
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  scanBannerTitle: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
+  scanBannerSub: { color: '#dbeafe', fontSize: 12, marginTop: 2 },
   mapButton: {
     position: 'absolute', bottom: 24, right: 24,
     width: 56, height: 56, borderRadius: 28,
