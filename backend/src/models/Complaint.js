@@ -55,14 +55,20 @@ const complaintSchema = new mongoose.Schema({
     enum: Object.values(COMPLAINT_STATUS),
     default: COMPLAINT_STATUS.NEW,
   },
+  // GeoJSON Point [longitude, latitude].
+  // `type` must have NO default: a complaint filed without GPS would then be
+  // stored as { type: 'Point' } with no coordinates, which MongoDB's 2dsphere
+  // index rejects ("Can't extract geo keys") and the insert fails with a 500.
+  // Leaving it undefined keeps the whole field out of the document.
   location: {
     type: {
       type: String,
       enum: ['Point'],
-      default: 'Point',
+      default: undefined,
     },
     coordinates: {
       type: [Number], // [longitude, latitude]
+      default: undefined,
     },
   },
   // Proximity verification against the GIS-tagged QR/asset location (50 m rule)
@@ -194,6 +200,22 @@ complaintSchema.index({ event: 1, status: 1 });
 complaintSchema.index({ event: 1, department: 1 });
 complaintSchema.index({ assignedTo: 1, status: 1 });
 complaintSchema.index({ 'complainant.mobile': 1 });
+// Last line of defence for the 2dsphere index: a location that is not a
+// complete Point with two finite numbers can never be written, otherwise the
+// whole insert fails. Drop it instead of failing the complaint.
+complaintSchema.pre('save', function dropInvalidLocation(next) {
+  const loc = this.location;
+  const coords = loc && loc.coordinates;
+  const valid = loc && loc.type === 'Point' &&
+    Array.isArray(coords) && coords.length === 2 &&
+    Number.isFinite(coords[0]) && Number.isFinite(coords[1]) &&
+    !(coords[0] === 0 && coords[1] === 0);
+  if (!valid) {
+    this.location = undefined;
+  }
+  next();
+});
+
 complaintSchema.index({ location: '2dsphere' });
 complaintSchema.index({ createdAt: -1 });
 complaintSchema.index({ event: 1, createdAt: -1 });
