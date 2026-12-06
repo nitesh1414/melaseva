@@ -3,9 +3,11 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   Alert, ScrollView, ActivityIndicator,
 } from 'react-native';
+import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import api from '../../services/api';
+import { getBrowserPosition } from '../../utils/geo';
 import { useLanguage } from '../../i18n';
 import LanguageSelector from '../../components/LanguageSelector';
 
@@ -49,6 +51,12 @@ export default function AddAssetScreen({ navigation }) {
   const getCurrentLocation = async () => {
     setFetchingLocation(true);
     try {
+      if (Platform.OS === 'web') {
+        const pos = await getBrowserPosition();
+        setCoords({ latitude: pos.latitude, longitude: pos.longitude });
+        setAccuracy(pos.accuracy);
+        return;
+      }
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(t('error'), 'Location permission is needed to tag the asset.');

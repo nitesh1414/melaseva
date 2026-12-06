@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  Alert, ScrollView, ActivityIndicator, Linking,
+  Alert, ScrollView, ActivityIndicator, Linking, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import api from '../../services/api';
+import { getBrowserPosition } from '../../utils/geo';
 import { useLanguage, openGoogleTranslate } from '../../i18n';
 import LanguageSelector from '../../components/LanguageSelector';
 
@@ -102,6 +103,13 @@ export default function GISTagScreen({ route, navigation }) {
   const captureGPS = async () => {
     setCapturing(true);
     try {
+      // expo-location is native-only — on web fall back to the browser API
+      if (Platform.OS === 'web') {
+        const pos = await getBrowserPosition();
+        setCoords({ latitude: pos.latitude, longitude: pos.longitude });
+        setAccuracy(pos.accuracy);
+        return;
+      }
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(t('error'), 'Location permission is needed to GIS-tag the asset.');
@@ -111,7 +119,13 @@ export default function GISTagScreen({ route, navigation }) {
       setCoords({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
       setAccuracy(loc.coords.accuracy);
     } catch (error) {
-      Alert.alert(t('error'), 'Failed to capture GPS. Move to an open area and retry.');
+      const code = error?.code;
+      Alert.alert(t('error'),
+        code === 'INSECURE_CONTEXT'
+          ? 'Location is only available on an HTTPS (secure) address. Open this page over HTTPS and retry.'
+          : code === 'PERMISSION_DENIED'
+            ? 'Location permission is blocked. Allow Location for this site, then retry.'
+            : 'Failed to capture GPS. Move to an open area and retry.');
     } finally {
       setCapturing(false);
     }

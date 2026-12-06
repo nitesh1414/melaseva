@@ -25,23 +25,66 @@ export default function PublicComplaint() {
   const [cameraStream, setCameraStream] = useState(null);
   const [userLocation, setUserLocation] = useState(null);
   const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
 
+  // ── Geolocation ────────────────────────────────────────
+  // Browsers only expose geolocation on a SECURE CONTEXT (https:// or
+  // localhost). On a plain-http LAN/tunnel address `navigator.geolocation`
+  // exists but every call fails, which used to surface as a dead
+  // "Location not available" with no explanation and no way to retry.
+  const isSecureContext = typeof window !== 'undefined' &&
+    (window.isSecureContext || window.location.protocol === 'https:' ||
+      ['localhost', '127.0.0.1'].includes(window.location.hostname));
+
+  /** Human-readable reason for a GeolocationPositionError */
+  const describeGeoError = (err) => {
+    // err.code: 1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
+    switch (err?.code) {
+      case 1:
+        return 'Location permission was blocked. Click the lock icon in the address bar, allow Location, then retry.';
+      case 2:
+        return 'This device could not determine its location. Turn on GPS/Location services, then retry.';
+      case 3:
+        return 'Getting your location took too long. Move to an open area and retry.';
+      default:
+        return 'Could not read your location.';
+    }
+  };
+
+  const requestLocation = () => {
+    if (!isSecureContext) {
+      setLocationError('unavailable-context');
+      return;
+    }
+    if (!navigator.geolocation) {
+      setLocationError('unsupported');
+      return;
+    }
+    setLocating(true);
+    setLocationError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        });
+        setLocating(false);
+      },
+      (err) => {
+        setLocationError(err?.code === 1 ? 'denied' : err?.code === 3 ? 'timeout' : 'unavailable');
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  };
+
   // Get user location on mount
   useEffect(() => {
-    if (navigator.geolocation) {
-      setLocating(true);
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setUserLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy });
-          setLocating(false);
-        },
-        () => setLocating(false),
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    }
+    requestLocation();
   }, []);
 
   // Fetch QR/asset info
@@ -414,9 +457,62 @@ export default function PublicComplaint() {
           ) : userLocation ? (
             <span className="text-green-600 flex items-center"><FiMapPin className="mr-1" size={12} /> Location captured ({userLocation.latitude.toFixed(4)}, {userLocation.longitude.toFixed(4)})</span>
           ) : (
-            <span className="text-gray-400 flex items-center"><FiMapPin className="mr-1" size={12} /> Location not available — photos won't have GPS data</span>
+            <span className="text-amber-600 flex items-center">
+              <FiMapPin className="mr-1" size={12} />
+              {locationError === 'unavailable-context'
+                ? 'Location is blocked on an insecure (http://) connection'
+                : locationError === 'denied'
+                  ? 'Location permission blocked'
+                  : locationError === 'unsupported'
+                    ? 'This browser cannot provide location'
+                    : 'Location not available'}
+            </span>
           )}
         </div>
+
+        {/* Explain and offer a retry instead of a silent dead end */}
+        {!userLocation && !locating && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 flex items-start">
+            <FiAlertCircle className="text-amber-600 mr-2 mt-0.5 flex-shrink-0" />
+            <div className="text-sm text-amber-800">
+              {locationError === 'unavailable-context' ? (
+                <>
+                  <p className="font-medium">Your browser blocks location on this address</p>
+                  <p>
+                    Browsers only share GPS on <strong>https://</strong> addresses or <code>localhost</code>.
+                    This page is open over <code>http://{typeof window !== 'undefined' ? window.location.host : ''}</code>,
+                    so location can never be read and a complaint for this QR cannot be verified.
+                  </p>
+                  <p className="mt-1">Open this page over HTTPS (or from the mobile app) and try again.</p>
+                </>
+              ) : locationError === 'denied' ? (
+                <>
+                  <p className="font-medium">Location permission is blocked</p>
+                  <p>
+                    Click the <strong>lock / tune icon</strong> in your browser's address bar, set
+                    <strong> Location</strong> to <em>Allow</em>, then press Retry.
+                  </p>
+                </>
+              ) : locationError === 'unsupported' ? (
+                <>
+                  <p className="font-medium">This browser cannot provide location</p>
+                  <p>Try Chrome, Edge, Firefox or Safari, or register the complaint from the mobile app.</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-medium">We could not get your location</p>
+                  <p>Turn on GPS / Location services, move to an open area, then retry.</p>
+                </>
+              )}
+              {locationError !== 'unavailable-context' && locationError !== 'unsupported' && (
+                <button type="button" onClick={requestLocation}
+                  className="mt-2 text-xs font-semibold underline">
+                  Retry my location
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 50 m proximity verification against the GIS-tagged QR location */}
         {taggedPoint && (
@@ -442,15 +538,8 @@ export default function PublicComplaint() {
               <div className="text-sm text-red-800">
                 <p className="font-medium">Too far from the asset — {Math.round(distanceToAsset)} m away</p>
                 <p>Complaints for this QR can only be registered within <strong>{radius} m</strong> of its GIS-tagged location. Please move closer and refresh your location.</p>
-                <button type="button" onClick={() => {
-                  if (!navigator.geolocation) return;
-                  setLocating(true);
-                  navigator.geolocation.getCurrentPosition(
-                    (pos) => { setUserLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy }); setLocating(false); },
-                    () => setLocating(false),
-                    { enableHighAccuracy: true, timeout: 10000 }
-                  );
-                }} className="mt-2 text-xs font-semibold underline">Refresh my location</button>
+                <button type="button" onClick={requestLocation}
+                  className="mt-2 text-xs font-semibold underline">Refresh my location</button>
               </div>
             </div>
           )

@@ -3,10 +3,12 @@ import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
   FlatList, Dimensions,
 } from 'react-native';
+import { Platform } from 'react-native';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
+import { getBrowserPosition } from '../../utils/geo';
 import { useLanguage } from '../../i18n';
 
 const FACILITY_ICONS = {
@@ -43,6 +45,16 @@ export default function SmartMapScreen({ navigation }) {
 
   const getUserLocation = async () => {
     try {
+      if (Platform.OS === 'web') {
+        const pos = await getBrowserPosition();
+        setRegion({
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          latitudeDelta: 0.01,
+          longitudeDelta: 0.01,
+        });
+        return;
+      }
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return;
 

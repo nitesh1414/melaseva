@@ -32,3 +32,38 @@ export const pointFromGeoJSON = (location) => {
   }
   return null;
 };
+
+/**
+ * Browser-only geolocation.
+ * expo-location has no web implementation, so on `expo start --web` every
+ * Location call fails. Fall back to the standard Geolocation API and return
+ * the same { latitude, longitude, accuracy } shape the screens expect.
+ */
+export const getBrowserPosition = (options = {}) => new Promise((resolve, reject) => {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    const err = new Error('Geolocation is not supported by this browser');
+    err.code = 'UNSUPPORTED';
+    reject(err);
+    return;
+  }
+  if (typeof window !== 'undefined' && window.isSecureContext === false) {
+    const err = new Error('Geolocation requires HTTPS or localhost');
+    err.code = 'INSECURE_CONTEXT';
+    reject(err);
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => resolve({
+      latitude: pos.coords.latitude,
+      longitude: pos.coords.longitude,
+      accuracy: pos.coords.accuracy,
+    }),
+    (err) => {
+      const e = new Error(err?.message || 'Could not read location');
+      e.code = err?.code === 1 ? 'PERMISSION_DENIED'
+        : err?.code === 3 ? 'TIMEOUT' : 'UNAVAILABLE';
+      reject(e);
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0, ...options }
+  );
+});

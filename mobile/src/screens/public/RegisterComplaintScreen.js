@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  Alert, ScrollView, ActivityIndicator,
+  Alert, ScrollView, ActivityIndicator, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
 import {
-  DEFAULT_COMPLAINT_RADIUS_M, haversineMeters, pointFromGeoJSON,
+  DEFAULT_COMPLAINT_RADIUS_M, haversineMeters, pointFromGeoJSON, getBrowserPosition,
 } from '../../utils/geo';
 
 // Last-resort fallback when the master list cannot be fetched (offline).
@@ -125,6 +125,13 @@ export default function RegisterComplaintScreen({ route, navigation }) {
   const getCurrentLocation = async () => {
     setFetchingLocation(true);
     try {
+      // expo-location is native-only — on web use the browser Geolocation API,
+      // otherwise every call fails and the complaint can never be submitted.
+      if (Platform.OS === 'web') {
+        const pos = await getBrowserPosition();
+        setDeviceLocation({ ...pos });
+        return;
+      }
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(t('permissionRequired'), t('locationPermissionNeeded'));
@@ -137,7 +144,18 @@ export default function RegisterComplaintScreen({ route, navigation }) {
         accuracy: loc.coords.accuracy,
       });
     } catch (error) {
-      Alert.alert(t('error'), t('failedGetLocation'));
+      // Explain the real reason instead of a generic failure
+      const code = error?.code;
+      const message = code === 'INSECURE_CONTEXT'
+        ? 'Location is only available on an HTTPS (secure) address. Open this page over HTTPS and try again.'
+        : code === 'PERMISSION_DENIED'
+          ? 'Location permission is blocked. Allow Location for this site in your browser settings, then try again.'
+          : code === 'UNSUPPORTED'
+            ? 'This browser cannot provide your location.'
+            : code === 'TIMEOUT'
+              ? 'Getting your location took too long. Move to an open area and try again.'
+              : t('failedGetLocation');
+      Alert.alert(t('error'), message);
     } finally {
       setFetchingLocation(false);
     }
