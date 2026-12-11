@@ -49,6 +49,22 @@ export default function ComplaintDetailScreen({ route, navigation }) {
     );
   };
 
+  // Stage availability mirrors the server's WORK_ACTION_TRANSITIONS
+  const OPEN_STATUSES = ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'];
+  const canStart = ['ASSIGNED', 'REOPENED', 'ESCALATED'].includes(complaint.status);
+  const canComplete = complaint.status === 'IN_PROGRESS';
+  const canReassign = OPEN_STATUSES.includes(complaint.status);
+  const canReject = OPEN_STATUSES.includes(complaint.status);
+  const workLog = complaint.workLog || [];
+
+  const actionColor = (a) => ({
+    START_WORK: '#f59e0b', COMPLETE: '#16a34a', REASSIGN: '#6366f1', REJECT: '#ef4444',
+  }[a] || '#64748b');
+
+  const resolveUrl = (u) => (u && u.startsWith('/')
+    ? `${(api.defaults.baseURL || '').replace(/\/api$/, '')}${u}`
+    : u);
+
   const openMap = () => {
     if (complaint.location?.coordinates) {
       const [lng, lat] = complaint.location.coordinates;
@@ -134,35 +150,91 @@ export default function ComplaintDetailScreen({ route, navigation }) {
         </View>
       )}
 
-      {/* Actions */}
-      <View style={styles.actions}>
-        {complaint.status === 'ASSIGNED' && (
-          <>
-            <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: '#f59e0b' }]}
-              onPress={() => updateStatus('IN_PROGRESS')}
-              disabled={loading}
-            >
-              <Text style={styles.actionBtnText}>{t('startWork')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: '#ef4444' }]}
-              onPress={() => updateStatus('REJECTED')}
-              disabled={loading}
-            >
-              <Text style={styles.actionBtnText}>{t('reject')}</Text>
-            </TouchableOpacity>
-          </>
-        )}
-        {complaint.status === 'IN_PROGRESS' && (
+      {/* ── Assigned-work stages ───────────────────────────────
+          Every stage opens WorkStageScreen, which requires a written reason
+          and a camera photo stamped with GIS + asset information. */}
+      <View style={styles.workSection}>
+        <Text style={styles.workTitle}>{t('workStages')}</Text>
+        <Text style={styles.workHint}>
+          Each stage records a reason, your GPS and a geo-stamped camera photo.
+        </Text>
+
+        {canStart && (
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: '#1d4ed8', flex: 1 }]}
-            onPress={() => navigation.navigate('ResolveComplaint', { complaint })}
+            style={[styles.workBtn, { backgroundColor: '#f59e0b' }]}
+            onPress={() => navigation.navigate('WorkStage', { complaint, action: 'START_WORK' })}
           >
-            <Text style={styles.actionBtnText}>{t('resolve')}</Text>
+            <Ionicons name="play-circle" size={20} color="#fff" />
+            <Text style={styles.workBtnText}>{t('startWork')}</Text>
           </TouchableOpacity>
         )}
+
+        {canComplete && (
+          <TouchableOpacity
+            style={[styles.workBtn, { backgroundColor: '#16a34a' }]}
+            onPress={() => navigation.navigate('WorkStage', { complaint, action: 'COMPLETE' })}
+          >
+            <Ionicons name="checkmark-done-circle" size={20} color="#fff" />
+            <Text style={styles.workBtnText}>{t('completed')}</Text>
+          </TouchableOpacity>
+        )}
+
+        {canReassign && (
+          <TouchableOpacity
+            style={[styles.workBtn, { backgroundColor: '#6366f1' }]}
+            onPress={() => navigation.navigate('WorkStage', { complaint, action: 'REASSIGN' })}
+          >
+            <Ionicons name="swap-horizontal" size={20} color="#fff" />
+            <Text style={styles.workBtnText}>{t('reassignDept')}</Text>
+          </TouchableOpacity>
+        )}
+
+        {canReject && (
+          <TouchableOpacity
+            style={[styles.workBtn, { backgroundColor: '#ef4444' }]}
+            onPress={() => navigation.navigate('WorkStage', { complaint, action: 'REJECT' })}
+          >
+            <Ionicons name="close-circle" size={20} color="#fff" />
+            <Text style={styles.workBtnText}>{t('reject')}</Text>
+          </TouchableOpacity>
+        )}
+
+        {!canStart && !canComplete && !canReassign && !canReject && (
+          <Text style={styles.workDone}>
+            This work is {String(complaint.status || '').replace(/_/g, ' ').toLowerCase()} — no further stages available.
+          </Text>
+        )}
       </View>
+
+      {/* Work log — every stage with its reason and stamped evidence */}
+      {workLog.length > 0 && (
+        <View style={styles.workSection}>
+          <Text style={styles.workTitle}>{t('workLog')}</Text>
+          {workLog.map((entry, idx) => (
+            <View key={idx} style={[styles.logEntry, { borderLeftColor: actionColor(entry.action) }]}>
+              <View style={styles.logHead}>
+                <Text style={[styles.logAction, { color: actionColor(entry.action) }]}>
+                  {String(entry.action || '').replace(/_/g, ' ')}
+                </Text>
+                <Text style={styles.logTime}>{new Date(entry.actedAt).toLocaleString()}</Text>
+              </View>
+              <Text style={styles.logReason}>{entry.reason}</Text>
+              {entry.remarks ? <Text style={styles.logRemarks}>{entry.remarks}</Text> : null}
+              {entry.distanceToTagMeters != null && (
+                <Text style={styles.logMeta}>📍 {entry.distanceToTagMeters} m from the QR tag</Text>
+              )}
+              {entry.photos && entry.photos.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                  {entry.photos.map((ph, i) => (
+                    <Image key={i} source={{ uri: resolveUrl(ph.url) }} style={styles.logPhoto} />
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+
     </ScrollView>
   );
 }
@@ -192,4 +264,24 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', padding: 16, gap: 12, marginTop: 12 },
   actionBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   actionBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  workSection: { backgroundColor: '#fff', marginHorizontal: 12, marginTop: 12, borderRadius: 12, padding: 16 },
+  workTitle: { fontSize: 15, fontWeight: 'bold', color: '#1e293b' },
+  workHint: { fontSize: 12, color: '#64748b', marginTop: 4, marginBottom: 12, lineHeight: 17 },
+  workBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 14, borderRadius: 10, marginBottom: 10,
+  },
+  workBtnText: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
+  workDone: { fontSize: 13, color: '#94a3b8', fontStyle: 'italic' },
+  logEntry: {
+    borderLeftWidth: 3, paddingLeft: 12, paddingVertical: 8, marginTop: 12,
+    backgroundColor: '#f8fafc', borderRadius: 6,
+  },
+  logHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  logAction: { fontSize: 12, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 0.5 },
+  logTime: { fontSize: 10, color: '#94a3b8' },
+  logReason: { fontSize: 13, color: '#334155', marginTop: 4 },
+  logRemarks: { fontSize: 12, color: '#64748b', marginTop: 2, fontStyle: 'italic' },
+  logMeta: { fontSize: 11, color: '#1d4ed8', marginTop: 4 },
+  logPhoto: { width: 90, height: 90, borderRadius: 6, marginRight: 8 },
 });

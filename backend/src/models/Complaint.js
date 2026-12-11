@@ -136,6 +136,49 @@ const complaintSchema = new mongoose.Schema({
     remarks: { type: String },
     fromStatus: { type: String },
   }],
+  // Timestamps for the assigned-work lifecycle (set by the mobile work flow)
+  startedAt: { type: Date },
+  reassignedAt: { type: Date },
+  rejectedAt: { type: Date },
+  reassignmentCount: { type: Number, default: 0 },
+
+  // ── Assigned-work lifecycle log (mobile staff app) ──────────────────
+  // One entry per stage the assignee moves the complaint through. Every entry
+  // carries the reason, the actor, the device GPS and the camera-captured
+  // evidence photos (each already stamped with GIS + asset info on the image).
+  workLog: [{
+    action: {
+      type: String,
+      enum: ['START_WORK', 'COMPLETE', 'REASSIGN', 'REJECT'],
+      required: true,
+    },
+    reason: { type: String, required: true, trim: true }, // why this stage
+    remarks: { type: String }, // optional extra note
+    fromStatus: { type: String },
+    toStatus: { type: String },
+    // Reassignment target (REASSIGN only)
+    toDepartment: { type: mongoose.Schema.Types.ObjectId, ref: 'Department' },
+    // Where the action was performed (device GPS at the time)
+    geo: {
+      latitude: { type: Number },
+      longitude: { type: Number },
+      accuracy: { type: Number },
+    },
+    distanceToTagMeters: { type: Number }, // how far the staff member was from the QR tag
+    // Camera-captured, stamp-baked evidence
+    photos: [{
+      url: { type: String },
+      capturedAt: { type: Date, default: Date.now },
+      latitude: { type: Number },
+      longitude: { type: Number },
+      accuracy: { type: Number },
+      address: { type: String },
+      source: { type: String, default: 'CAMERA' }, // camera only — never gallery
+    }],
+    actedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    actedAt: { type: Date, default: Date.now },
+  }],
+
   resolution: {
     remarks: { type: String },
     actionTaken: { type: String },

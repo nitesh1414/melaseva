@@ -9,6 +9,8 @@ const {
   createComplaint, getComplaints, getComplaint, assignComplaint,
   reassignDepartment, updateComplaintStatus, resolveComplaint,
   getDashboardStats, trackComplaint, getComplaintsForMap, createPublicComplaint,
+  submitWorkAction,
+  getGisTaggedAssetsForMap,
 } = require('../controllers/complaintController');
 
 // Upload middleware for public complaints (multiple files, field name 'attachments')
@@ -40,8 +42,13 @@ router.get('/track/:complaintNumber', (req, res) => {
   trackComplaint(req, res);
 });
 
+// GIS-tagged asset pins — public so citizens and staff share one live map.
+// Declared before '/:id' so it is not swallowed by the id route.
+router.get('/map-assets/public/:eventId', getGisTaggedAssetsForMap);
+
 // Protected routes
 router.get('/map/:eventId', authenticate, getComplaintsForMap);
+router.get('/map-assets/:eventId', authenticate, getGisTaggedAssetsForMap);
 router.get('/dashboard/:eventId', authenticate, getDashboardStats);
 router.get('/', authenticate, getComplaints);
 router.get('/:id', authenticate, getComplaint);
@@ -70,6 +77,31 @@ const uploadResolutionFiles = multer({
   },
   limits: { fileSize: config.MAX_FILE_SIZE },
 }).array('resolutionPhoto', 5);
+
+// ── Assigned-work stages (mobile staff app) ────────────────────────────
+// Evidence photos are camera-captured and already stamped with GIS + asset
+// info on the device. Kept separate from the resolve uploader so the limits
+// and filters match the stamped 1080x1080 JPEGs.
+const uploadWorkPhotos = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = path.join(__dirname, '..', '..', 'uploads', 'complaints');
+      try { require('fs').mkdirSync(dir, { recursive: true }); } catch (e) { /* exists */ }
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => {
+      cb(null, `work_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`);
+    },
+  }),
+  fileFilter: (req, file, cb) => {
+    // Stamped evidence is always a JPEG produced by the app
+    const ok = /^image\/(jpeg|jpg|png)$/i.test(file.mimetype || '');
+    cb(null, ok);
+  },
+  limits: { fileSize: config.MAX_FILE_SIZE, files: 3 },
+}).array('photos', 3);
+
+router.put('/:id/work', authenticate, authorize('complaint:update', 'complaint:resolve'), uploadWorkPhotos, submitWorkAction);
 
 router.put('/:id/resolve', authenticate, authorize('complaint:resolve'), uploadResolutionFiles, resolveComplaint);
 

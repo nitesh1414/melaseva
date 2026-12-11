@@ -1151,3 +1151,397 @@ exports.getComplaintsForMap = async (req, res) => {
     });
   }
 };
+
+// ─────────────────────────────────────────────────────────────────────────
+// Assigned-work lifecycle (mobile staff app)
+//   PUT /api/complaints/:id/work   (multipart: action, reason, photos[])
+//
+// Stages: START_WORK, COMPLETE, REASSIGN, REJECT. Every stage requires a
+// reason and at least one photo captured live from the camera — the image
+// arrives already stamped with GIS coordinates + asset info, and the device
+// GPS is stored alongside it. Gallery uploads are rejected by the client;
+// the server records `source` and refuses anything flagged as non-camera.
+// ─────────────────────────────────────────────────────────────────────────
+exports.submitWorkAction = async (req, res) => {
+  try {
+    const {
+      WORK_ACTIONS, WORK_ACTION_TRANSITIONS, WORK_PHOTO_OPTIONS,
+    } = require('../../../shared/constants');
+
+    const { action, reason, remarks, toDepartment, latitude, longitude, gpsAccuracy, photoMeta } = req.body;
+
+    if (!action || !WORK_ACTIONS[action]) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_ACTION',
+        message: `action must be one of ${Object.keys(WORK_ACTIONS).join(', ')}`,
+      });
+    }
+
+    // Every stage must be justified
+    if (!reason || !String(reason).trim()) {
+      return res.status(400).json({
+        success: false,
+        code: 'REASON_REQUIRED',
+        message: 'A reason is required for every work stage',
+      });
+    }
+
+    const complaint = await Complaint.findById(req.params.id);
+    if (!complaint) {
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Complaint not found' });
+    }
+
+    // Stage must be valid for the current status
+    const transition = WORK_ACTION_TRANSITIONS[action];
+    if (!transition.from.includes(complaint.status)) {
+      return res.status(409).json({
+        success: false,
+        code: 'INVALID_STAGE',
+        message: `Cannot ${action.replace(/_/g, ' ').toLowerCase()} a complaint that is ${complaint.status}`,
+        data: { currentStatus: complaint.status, allowedFrom: transition.from },
+      });
+    }
+
+    // Reassignment must name a different, existing department
+    let targetDept = null;
+    if (action === WORK_ACTIONS.REASSIGN) {
+      if (!toDepartment) {
+        return res.status(400).json({
+          success: false, code: 'DEPARTMENT_REQUIRED',
+          message: 'Select the department to reassign this work to',
+        });
+      }
+      const Department = require('../models/Department');
+      targetDept = await Department.findOne({ _id: toDepartment, isDeleted: false });
+      if (!targetDept) {
+        return res.status(400).json({
+          success: false, code: 'INVALID_DEPARTMENT', message: 'Target department not found',
+        });
+      }
+      if (String(targetDept._id) === String(complaint.department)) {
+        return res.status(400).json({
+          success: false, code: 'SAME_DEPARTMENT',
+          message: 'This work is already with that department — choose another',
+        });
+      }
+    }
+
+    // Evidence photos: CAMERA ONLY, at least one, each with its own GPS stamp
+    const files = req.files || [];
+    const meta = (() => {
+      if (!photoMeta) return [];
+      try {
+        const parsed = typeof photoMeta === 'string' ? JSON.parse(photoMeta) : photoMeta;
+        return Array.isArray(parsed) ? parsed : [parsed];
+      } catch (e) { return []; }
+    })();
+
+    if (files.length < WORK_PHOTO_OPTIONS.MIN_PHOTOS) {
+      return res.status(400).json({
+        success: false,
+        code: 'PHOTO_REQUIRED',
+        message: 'At least one photo must be captured from the camera as evidence',
+      });
+    }
+    if (files.length > WORK_PHOTO_OPTIONS.MAX_PHOTOS) {
+      return res.status(400).json({
+        success: false,
+        code: 'TOO_MANY_PHOTOS',
+        message: `Maximum ${WORK_PHOTO_OPTIONS.MAX_PHOTOS} photos per stage`,
+      });
+    }
+    const galleryUpload = meta.find((m) => m && m.source && m.source !== 'CAMERA');
+    if (galleryUpload) {
+      return res.status(400).json({
+        success: false,
+        code: 'CAMERA_ONLY',
+        message: 'Evidence must be captured live from the camera — gallery uploads are not accepted',
+      });
+    }
+
+    // Device position at the time of the action (drives the GIS badge on the map)
+    const num = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
+    const lat = num(latitude);
+    const lng = num(longitude);
+    const hasGeo = Number.isFinite(lat) && Number.isFinite(lng) &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+
+    // Distance to the QR/asset GIS tag (informational — staff may act remotely
+    // on a reassignment, but on-site completion is the expected workflow).
+    let distanceToTagMeters = null;
+    if (hasGeo) {
+      try {
+        const Asset = require('../models/Asset');
+        const QRCode = require('../models/QRCode');
+        const { haversineMeters } = require('../utils/geoUtils');
+        let tagged = null;
+        if (complaint.asset) {
+          const asset = await Asset.findById(complaint.asset).select('location');
+          if (asset?.location?.coordinates?.length === 2) tagged = asset.location.coordinates;
+        }
+        if (!tagged) {
+          const qr = await QRCode.findOne({ asset: complaint.asset, isDeleted: false }).select('location');
+          if (qr?.location?.coordinates?.length === 2) tagged = qr.location.coordinates;
+        }
+        if (tagged) {
+          distanceToTagMeters = Math.round(haversineMeters(tagged[1], tagged[0], lat, lng) * 10) / 10;
+        }
+      } catch (e) {
+        logger.warn(`work action: distance calc failed (${e.message})`);
+      }
+    }
+
+    const fromStatus = complaint.status;
+    const toStatus = transition.to;
+
+    // Persist photos (already stamped on-device with GIS + asset info)
+    const photos = files.map((file, i) => {
+      const m = meta[i] || {};
+      return {
+        url: `/uploads/complaints/${file.filename}`,
+        capturedAt: new Date(),
+        latitude: Number.isFinite(Number(m.latitude)) ? Number(m.latitude) : (hasGeo ? lat : undefined),
+        longitude: Number.isFinite(Number(m.longitude)) ? Number(m.longitude) : (hasGeo ? lng : undefined),
+        accuracy: Number.isFinite(Number(m.accuracy)) ? Number(m.accuracy) : undefined,
+        address: m.address ? String(m.address).slice(0, 300) : undefined,
+        source: 'CAMERA',
+      };
+    });
+
+    complaint.workLog.push({
+      action,
+      reason: String(reason).trim(),
+      remarks: remarks ? String(remarks).trim() : undefined,
+      fromStatus,
+      toStatus,
+      toDepartment: targetDept ? targetDept._id : undefined,
+      geo: hasGeo ? { latitude: lat, longitude: lng, accuracy: Number.isFinite(Number(gpsAccuracy)) ? Number(gpsAccuracy) : undefined } : undefined,
+      distanceToTagMeters: distanceToTagMeters ?? undefined,
+      photos,
+      actedBy: req.user._id,
+      actedAt: new Date(),
+    });
+
+    // Apply the stage's effect
+    complaint.status = toStatus;
+    complaint.statusHistory.push({
+      status: toStatus,
+      changedAt: new Date(),
+      changedBy: req.user._id,
+      remarks: `${action.replace(/_/g, ' ')} — ${String(reason).trim()}`,
+      fromStatus,
+    });
+
+    if (action === WORK_ACTIONS.START_WORK) {
+      complaint.assignedTo = complaint.assignedTo || req.user._id;
+      complaint.startedAt = complaint.startedAt || new Date();
+    }
+
+    if (action === WORK_ACTIONS.COMPLETE) {
+      complaint.resolution = {
+        remarks: String(reason).trim(),
+        actionTaken: remarks ? String(remarks).trim() : 'Completed on site',
+        resolvedBy: req.user._id,
+        resolvedAt: new Date(),
+        gps: hasGeo ? { type: 'Point', coordinates: [lng, lat] } : undefined,
+        photograph: photos[0]?.url,
+      };
+      complaint.resolvedAt = new Date();
+      // Attach the stamped evidence to the complaint for the web timeline
+      photos.forEach((p) => {
+        complaint.attachments.push({
+          url: p.url,
+          type: 'resolution',
+          uploadedBy: req.user._id,
+          gps: p.latitude != null ? { latitude: p.latitude, longitude: p.longitude } : undefined,
+        });
+      });
+    }
+
+    if (action === WORK_ACTIONS.REASSIGN) {
+      complaint.department = targetDept._id;
+      complaint.assignedTo = undefined;
+      complaint.reassignedAt = new Date();
+      const counts = complaint.reassignmentCount || 0;
+      complaint.reassignmentCount = counts + 1;
+    }
+
+    if (action === WORK_ACTIONS.REJECT) {
+      // rejectionReason lives on the closure sub-document — set paths
+      // individually so mongoose marks them dirty
+      if (!complaint.closure) complaint.closure = {};
+      complaint.closure.rejected = true;
+      complaint.closure.rejectionReason = String(reason).trim();
+      if (remarks) complaint.closure.remarks = String(remarks).trim();
+      complaint.markModified('closure');
+      complaint.rejectedAt = new Date();
+    }
+
+    await complaint.save();
+
+    // Audit trail (best-effort — never fail the action for it)
+    try {
+      await AuditLog.create({
+        user: req.user._id,
+        action: 'UPDATE',
+        module: 'COMPLAINT',
+        recordId: complaint._id,
+        recordModel: 'Complaint',
+        description: `${action} on ${complaint.complaintNumber}: ${String(reason).trim()}`,
+        newValue: { action, fromStatus, toStatus, department: targetDept?._id },
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      });
+    } catch (e) {
+      logger.warn(`work action audit failed: ${e.message}`);
+    }
+
+    // Live update for the control room
+    if (global.io) {
+      global.io.to(`event_${complaint.event}`).emit('complaintUpdated', {
+        complaintNumber: complaint.complaintNumber,
+        status: complaint.status,
+        action,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Work stage recorded',
+      data: {
+        complaint: {
+          _id: complaint._id,
+          complaintNumber: complaint.complaintNumber,
+          status: complaint.status,
+        },
+        stage: complaint.workLog[complaint.workLog.length - 1],
+      },
+    });
+  } catch (error) {
+    logger.error('submitWorkAction failed:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to record the work stage',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────
+// GIS-tagged asset pins for the live map
+//   GET /api/complaints/map-assets/:eventId
+//
+// Returns every asset whose QR has been GIS-tagged on site (and asset-tagged
+// ones too), so the mobile/web map can drop a pin exactly where the staff
+// member stood. Also reports how many assets are still untagged, so the map
+// legend can show coverage.
+// ─────────────────────────────────────────────────────────────────────────
+exports.getGisTaggedAssetsForMap = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const { department, assetType, q, status } = req.query;
+    const Asset = require('../models/Asset');
+    const QRCode = require('../models/QRCode');
+
+    const baseQuery = { event: eventId, isDeleted: false };
+    if (department) baseQuery.department = department;
+    if (assetType) baseQuery.assetType = assetType;
+    if (status) baseQuery.status = status;
+    if (q) {
+      const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      baseQuery.$or = [{ name: rx }, { assetId: rx }, { assetNumber: rx }];
+    }
+
+    const assets = await Asset.find(baseQuery)
+      .select('assetId assetNumber name assetType status location gpsAccuracy gisTag address poleNumber department qrCode photographs')
+      .populate('department', 'name code')
+      .limit(1000)
+      .lean();
+
+    // QRs tagged in the field (may be pole-only / not yet bound to an asset)
+    // QRCode has no department field — scope by event (and by asset later)
+    const qrQuery = { event: eventId, isDeleted: false, status: 'ACTIVE', 'gisTag.tagged': true };
+    const qrCodes = await QRCode.find(qrQuery)
+      .select('code poleNumber location gpsAccuracy gisTag label asset')
+      .limit(1000)
+      .lean();
+
+    const qrByAsset = new Map();
+    qrCodes.forEach((qr) => {
+      if (qr.asset) qrByAsset.set(String(qr.asset), qr);
+    });
+
+    const pins = [];
+    const seenQr = new Set();
+
+    assets.forEach((a) => {
+      const qr = a.qrCode ? qrByAsset.get(String(a._id)) : null;
+      const point = a.location?.coordinates?.length === 2 ? a.location.coordinates
+        : (qr?.location?.coordinates?.length === 2 ? qr.location.coordinates : null);
+      const tagged = !!(a.gisTag?.tagged || qr?.gisTag?.tagged);
+      if (!point || !tagged) return;
+      if (qr) seenQr.add(String(qr._id));
+      pins.push({
+        id: a._id,
+        kind: 'ASSET',
+        assetId: a.assetId,
+        assetNumber: a.assetNumber,
+        name: a.name,
+        assetType: a.assetType,
+        status: a.status,
+        poleNumber: a.poleNumber || qr?.poleNumber,
+        qrCode: qr?.code || (typeof a.qrCode === 'string' ? a.qrCode : undefined),
+        department: a.department?.name || null,
+        coordinates: point, // [lng, lat]
+        gpsAccuracy: a.gpsAccuracy ?? qr?.gpsAccuracy,
+        address: a.gisTag?.address || a.address?.text || qr?.gisTag?.address || qr?.label?.address || null,
+        taggedAt: a.gisTag?.taggedAt || qr?.gisTag?.taggedAt || null,
+        photograph: a.photographs?.[0]?.url || null,
+      });
+    });
+
+    // Pole-only QRs that are tagged but not bound to an asset still get a pin
+    qrCodes.forEach((qr) => {
+      if (!qr.location?.coordinates || qr.location.coordinates.length !== 2) return;
+      if (qr.asset && seenQr.has(String(qr._id))) return;
+      if (qr.asset) return; // bound asset handled above
+      pins.push({
+        id: qr._id,
+        kind: 'QR_ONLY',
+        qrCode: qr.code,
+        poleNumber: qr.poleNumber,
+        name: qr.poleNumber ? `Pole ${qr.poleNumber}` : 'QR Code',
+        assetType: null,
+        status: null,
+        department: null,
+        coordinates: qr.location.coordinates,
+        gpsAccuracy: qr.gpsAccuracy,
+        address: qr.gisTag?.address || qr.label?.address || null,
+        taggedAt: qr.gisTag?.taggedAt || null,
+      });
+    });
+
+    // Coverage: how many assets in this event are still untagged
+    const totalQuery = { event: eventId, isDeleted: false };
+    if (department) totalQuery.department = department;
+    const totalAssets = await Asset.countDocuments(totalQuery);
+
+    res.json({
+      success: true,
+      data: {
+        pins,
+        counts: {
+          totalAssets,
+          taggedAssets: pins.filter((p) => p.kind === 'ASSET').length,
+          taggableQrCodes: pins.filter((p) => p.kind === 'QR_ONLY').length,
+          untaggedAssets: Math.max(0, totalAssets - pins.filter((p) => p.kind === 'ASSET').length),
+        },
+        complaintRadiusMeters: require('../../../shared/constants').COMPLAINT_LOCATION_RADIUS_METERS,
+      },
+    });
+  } catch (error) {
+    logger.error('Get GIS-tagged assets for map error:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch GIS-tagged assets' });
+  }
+};

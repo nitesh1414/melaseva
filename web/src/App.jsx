@@ -20,6 +20,7 @@ import PublicComplaint from './pages/public/PublicComplaint';
 import PublicMap from './pages/public/PublicMap';
 import TrackComplaint from './pages/public/TrackComplaint';
 import AssetView from './pages/public/AssetView';
+import GisAssetMap from './pages/public/GisAssetMap';
 import Feedback from './pages/public/Feedback';
 
 function ProtectedRoute({ children }) {
@@ -50,6 +51,7 @@ function App() {
         <Route path="/complaint/track" element={<TrackComplaint />} />
         <Route path="/map" element={<PublicMap />} />
         <Route path="/asset/:code" element={<AssetView />} />
+        <Route path="/gis-map" element={<GisAssetMap />} />
         <Route path="/feedback" element={<Feedback />} />
         
         {/* Protected Routes */}

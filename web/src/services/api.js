@@ -122,6 +122,12 @@ export const facilityAPI = {
 };
 
 // QR Code API
+export const gisMapAPI = {
+  // GIS-tagged asset pins for the live map (public — no auth needed)
+  taggedAssets: (eventId, params) =>
+    api.get(`/complaints/map-assets/public/${eventId}`, { params }),
+};
+
 export const qrCodeAPI = {
   // QR codes are auto-generated on asset creation and auto-deleted with the
   // asset — no manual generate/bind. This API lists, views and deletes them.

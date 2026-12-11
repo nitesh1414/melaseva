@@ -89,6 +89,35 @@ const SLA_DEFAULTS = {
 // GIS-tagged QR/asset location for a public complaint to be accepted.
 const COMPLAINT_LOCATION_RADIUS_METERS = 50;
 
+// ── Assigned-work lifecycle (mobile staff app) ───────────────────────────
+// The stages a staff member moves an assigned complaint through. Each stage
+// requires a reason and at least one photo captured live from the camera
+// (stamped with GIS coordinates + asset/complaint info) — no gallery uploads.
+const WORK_ACTIONS = {
+  START_WORK: 'START_WORK',   // ASSIGNED → IN_PROGRESS
+  COMPLETE: 'COMPLETE',       // IN_PROGRESS → RESOLVED
+  REASSIGN: 'REASSIGN',       // → ASSIGNED to another department
+  REJECT: 'REJECT',           // → REJECTED (with reason)
+};
+
+// action → { from: [allowed current statuses], to: resulting status }
+const WORK_ACTION_TRANSITIONS = {
+  START_WORK: { from: ['ASSIGNED', 'REOPENED', 'ESCALATED'], to: 'IN_PROGRESS' },
+  COMPLETE: { from: ['IN_PROGRESS'], to: 'RESOLVED' },
+  REASSIGN: { from: ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'], to: 'ASSIGNED' },
+  REJECT: { from: ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'], to: 'REJECTED' },
+};
+
+// Photo options for the stamped evidence images
+const WORK_PHOTO_OPTIONS = {
+  WIDTH: 1080,
+  HEIGHT: 1080,
+  QUALITY: 0.75,
+  MAX_PHOTOS: 3,
+  MIN_PHOTOS: 1,
+};
+
+
 // Supported Languages
 const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English' },
@@ -118,6 +147,9 @@ module.exports = {
   DEFAULT_COMPLAINT_CATEGORIES,
   SLA_DEFAULTS,
   COMPLAINT_LOCATION_RADIUS_METERS,
+  WORK_ACTIONS,
+  WORK_ACTION_TRANSITIONS,
+  WORK_PHOTO_OPTIONS,
   SUPPORTED_LANGUAGES,
   NOTIFICATION_TYPES,
 };

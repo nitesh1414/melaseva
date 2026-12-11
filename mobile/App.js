@@ -17,6 +17,7 @@ import LoginScreen from './src/screens/auth/LoginScreen';
 import OfficerDashboard from './src/screens/officer/OfficerDashboard';
 import ComplaintDetailScreen from './src/screens/officer/ComplaintDetailScreen';
 import ResolveComplaintScreen from './src/screens/officer/ResolveComplaintScreen';
+import WorkStageScreen from './src/screens/officer/WorkStageScreen';
 
 // Surveyor screens
 import SurveyorDashboard from './src/screens/surveyor/SurveyorDashboard';
@@ -136,6 +137,7 @@ function OfficerNavigator({ onLogout }) {
       />
       <OfficerStack.Screen name="ComplaintDetail" component={ComplaintDetailScreen} options={{ title: 'Complaint Details' }} />
       <OfficerStack.Screen name="ResolveComplaint" component={ResolveComplaintScreen} options={{ title: 'Resolve Complaint' }} />
+      <OfficerStack.Screen name="WorkStage" component={WorkStageScreen} options={{ title: 'Work Stage' }} />
       <OfficerStack.Screen name="SmartMap" component={SmartMapScreen} options={{ title: t('smartMap') }} />
       <OfficerStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: t('assetDetails') }} />
       <OfficerStack.Screen name="GISTag" component={GISTagScreen} options={{ title: t('gisTagAsset') }} />
@@ -157,6 +159,7 @@ function SurveyorNavigator({ onLogout }) {
         }}
       />
       <SurveyorStack.Screen name="AddAsset" component={AddAssetScreen} options={{ title: t('addAsset') }} />
+      <SurveyorStack.Screen name="WorkStage" component={WorkStageScreen} options={{ title: 'Work Stage' }} />
       <SurveyorStack.Screen name="ScanQR" component={ScanQRScreen} options={{ title: t('scanQR') }} />
       <SurveyorStack.Screen name="GISTag" component={GISTagScreen} options={{ title: t('gisTagAsset') }} />
       <SurveyorStack.Screen name="AssetInfo" component={AssetInfoScreen} options={{ title: t('assetDetails') }} />

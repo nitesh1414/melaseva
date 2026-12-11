@@ -40,6 +40,10 @@ export default function SmartMapScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('ALL');
   const [mapRegion, setMapRegion] = useState(null);
+  // GIS-tagged assets (pins at the exact coordinates staff tagged on site)
+  const [taggedAssets, setTaggedAssets] = useState([]);
+  const [assetCounts, setAssetCounts] = useState(null);
+  const [layer, setLayer] = useState('ALL'); // ALL | ASSETS | FACILITIES
 
   const facilityTypes = ['ALL', 'TOILET', 'WATER', 'MEDICAL', 'FOOD', 'PARKING', 'EMERGENCY'];
 
@@ -75,6 +79,19 @@ export default function SmartMapScreen({ navigation }) {
     }
   };
 
+  const fetchTaggedAssets = useCallback(async (eventId) => {
+    if (!eventId) return;
+    try {
+      const res = await api.get(`/complaints/map-assets/public/${eventId}`);
+      if (res.data?.success) {
+        setTaggedAssets(res.data.data.pins || []);
+        setAssetCounts(res.data.data.counts || null);
+      }
+    } catch (e) {
+      console.log('tagged assets fetch failed:', e?.message);
+    }
+  }, []);
+
   const fetchFacilities = useCallback(async (region) => {
     try {
       const params = {};
@@ -98,6 +115,14 @@ export default function SmartMapScreen({ navigation }) {
     const init = async () => {
       const region = await getUserLocation();
       await fetchFacilities(region);
+      // GIS-tagged assets for the active event
+      try {
+        const ev = await api.get('/events/public/active');
+        const eventId = ev.data?.data?._id || ev.data?.data?.[0]?._id;
+        await fetchTaggedAssets(eventId);
+      } catch (e) {
+        console.log('active event fetch failed:', e?.message);
+      }
     };
     init();
   }, []);
@@ -124,7 +149,30 @@ export default function SmartMapScreen({ navigation }) {
           showsUserLocation
           showsMyLocationButton
         >
-          {filteredFacilities.map((facility) => {
+          {/* GIS-tagged assets — pin exactly where staff tagged the QR on site */}
+          {(layer === 'ALL' || layer === 'ASSETS') && taggedAssets.map((pin) => {
+            const [lng, lat] = pin.coordinates || [];
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+            return (
+              <Marker
+                key={`asset-${pin.id}-${pin.qrCode || ''}`}
+                coordinate={{ latitude: lat, longitude: lng }}
+                title={pin.name || pin.qrCode}
+                description={[
+                  pin.assetId,
+                  pin.qrCode,
+                  pin.department,
+                  pin.address,
+                ].filter(Boolean).join(' · ')}
+              >
+                <View style={styles.assetMarker}>
+                  <Ionicons name={pin.kind === 'QR_ONLY' ? 'qr-code' : 'cube'} size={14} color="#fff" />
+                </View>
+              </Marker>
+            );
+          })}
+
+          {(layer === 'ALL' || layer === 'FACILITIES') && filteredFacilities.map((facility) => {
             if (!facility.location?.coordinates) return null;
             const [lng, lat] = facility.location.coordinates;
             return (
@@ -143,7 +191,36 @@ export default function SmartMapScreen({ navigation }) {
         </MapView>
       )}
 
+      {/* Layer toggle — GIS-tagged assets vs public facilities */}
+      <View style={styles.layerBar}>
+        {[
+          { key: 'ALL', label: 'All' },
+          { key: 'ASSETS', label: `GIS Assets${taggedAssets.length ? ` (${taggedAssets.length})` : ''}` },
+          { key: 'FACILITIES', label: 'Facilities' },
+        ].map((l) => (
+          <TouchableOpacity
+            key={l.key}
+            style={[styles.layerBtn, layer === l.key && styles.layerBtnActive]}
+            onPress={() => setLayer(l.key)}
+          >
+            <Text style={[styles.layerText, layer === l.key && styles.layerTextActive]}>{l.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* Coverage hint */}
+      {assetCounts && (
+        <View style={styles.coverageBar}>
+          <Ionicons name="locate" size={12} color="#1d4ed8" />
+          <Text style={styles.coverageText}>
+            {assetCounts.taggedAssets} of {assetCounts.totalAssets} assets GIS-tagged
+            {assetCounts.taggableQrCodes > 0 ? ` · ${assetCounts.taggableQrCodes} pole QR` : ''}
+          </Text>
+        </View>
+      )}
+
       {/* Filter chips */}
+      {layer !== 'ASSETS' && (
       <View style={styles.filterContainer}>
         <FlatList
           horizontal
@@ -163,6 +240,7 @@ export default function SmartMapScreen({ navigation }) {
           contentContainerStyle={styles.filterList}
         />
       </View>
+      )}
 
       {/* Facility count */}
       <View style={styles.countBadge}>
@@ -179,6 +257,29 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8fafc' },
   map: { flex: 1 },
   loadingText: { marginTop: 12, color: '#64748b', fontSize: 14 },
+  assetMarker: {
+    width: 28, height: 28, borderRadius: 14, backgroundColor: '#1d4ed8',
+    justifyContent: 'center', alignItems: 'center',
+    borderWidth: 2, borderColor: '#fff',
+  },
+  layerBar: {
+    position: 'absolute', top: 14, left: 14, right: 14,
+    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.96)',
+    borderRadius: 22, padding: 4, gap: 4,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12, shadowRadius: 4, elevation: 3,
+  },
+  layerBtn: { flex: 1, paddingVertical: 8, borderRadius: 18, alignItems: 'center' },
+  layerBtnActive: { backgroundColor: '#1d4ed8' },
+  layerText: { fontSize: 12, fontWeight: '600', color: '#475569' },
+  layerTextActive: { color: '#fff' },
+  coverageBar: {
+    position: 'absolute', top: 62, left: 14, right: 14,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: 'rgba(239,246,255,0.95)', borderRadius: 12,
+    paddingHorizontal: 12, paddingVertical: 6,
+  },
+  coverageText: { fontSize: 11, color: '#1d4ed8', fontWeight: '600' },
   filterContainer: {
     position: 'absolute', top: 12, left: 0, right: 0,
   },
