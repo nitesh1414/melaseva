@@ -4,9 +4,39 @@ const Event = require('../models/Event');
 const { SLARule, AuditLog, Notification } = require('../models/Masters');
 const { COMPLAINT_STATUS, COMPLAINT_PRIORITY } = require('../../../shared/constants');
 const logger = require('../utils/logger');
+
 const { sendNotification } = require('../services/notificationService');
 const { verifyComplaintLocation } = require('../services/locationVerificationService');
 
+/**
+ * May this user finish (or hand on) the work?
+ *
+ * A complaint is done by whoever holds it. Unassigned work stays actionable —
+ * supervisors assign work to people, not the other way round.
+ *
+ * Returns null when allowed, or { status, body } describing the refusal.
+ */
+async function assignmentRefusal(complaint, user, { completion = false } = {}) {
+  if (!complaint.assignedTo) return null;
+  if (String(complaint.assignedTo) === String(user._id)) return null;
+  const User = require('../models/User');
+  const holder = await User.findById(complaint.assignedTo).select('name').lean();
+  return {
+    status: 403,
+    body: {
+      success: false,
+      code: 'NOT_ASSIGNED',
+      message: holder?.name
+        ? `This work is assigned to ${holder.name} — only they can ${completion ? 'complete it' : 'record this stage'}`
+        : `This work is assigned to another officer — only they can ${completion ? 'complete it' : 'record this stage'}`,
+      data: {
+        assignedTo: complaint.assignedTo,
+        assignedToName: holder?.name || null,
+        currentUserId: user._id,
+      },
+    },
+  };
+}
 // Generate complaint number
 const generateComplaintNumber = async (eventId) => {
   const event = await Event.findById(eventId);
@@ -534,7 +564,20 @@ exports.updateComplaintStatus = async (req, res) => {
     }
 
     const previousStatus = complaint.status;
-    
+
+    // Moving a complaint into a completion status is the same act as pressing
+    // "Completed" — gate it on assignment too. Super admin keeps an override
+    // for fixing records, which this check deliberately respects.
+    {
+      const { COMPLETION_STATUSES } = require('../../../shared/constants');
+      const { ROLE_PERMISSIONS: ROLE_PERMS } = require('../../../shared/constants/roles');
+      const isSuperAdmin = ((ROLE_PERMS[req.user.role] || []).includes('*'));
+      if (COMPLETION_STATUSES.includes(status) && !isSuperAdmin && previousStatus !== status) {
+        const refusal = await assignmentRefusal(complaint, req.user, { completion: true });
+        if (refusal) return res.status(refusal.status).json(refusal.body);
+      }
+    }
+
     // Validate status transition
     const validTransitions = {
       [COMPLAINT_STATUS.NEW]: [COMPLAINT_STATUS.RECEIVED, COMPLAINT_STATUS.REJECTED, COMPLAINT_STATUS.DUPLICATE],
@@ -659,6 +702,10 @@ exports.resolveComplaint = async (req, res) => {
         message: 'Complaint not found',
       });
     }
+
+    // Completing the work is the assignee's job, whichever endpoint is used
+    const refusal = await assignmentRefusal(complaint, req.user, { completion: true });
+    if (refusal) return res.status(refusal.status).json(refusal.body);
 
     const previousStatus = complaint.status;
     complaint.status = COMPLAINT_STATUS.RESOLVED;
@@ -1165,7 +1212,7 @@ exports.getComplaintsForMap = async (req, res) => {
 exports.submitWorkAction = async (req, res) => {
   try {
     const {
-      WORK_ACTIONS, WORK_ACTION_TRANSITIONS, WORK_PHOTO_OPTIONS,
+      WORK_ACTIONS, WORK_ACTION_TRANSITIONS, WORK_PHOTO_OPTIONS, ASSIGNEE_ONLY_ACTIONS,
     } = require('../../../shared/constants');
 
     const { action, reason, remarks, toDepartment, latitude, longitude, gpsAccuracy, photoMeta } = req.body;
@@ -1190,6 +1237,14 @@ exports.submitWorkAction = async (req, res) => {
     const complaint = await Complaint.findById(req.params.id);
     if (!complaint) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Complaint not found' });
+    }
+
+    // Only the officer the work is assigned to may close it out or hand it on.
+    // An unassigned complaint is still actionable — the first person to start
+    // it takes ownership.
+    if (ASSIGNEE_ONLY_ACTIONS.includes(action)) {
+      const refusal = await assignmentRefusal(complaint, req.user);
+      if (refusal) return res.status(refusal.status).json(refusal.body);
     }
 
     // Stage must be valid for the current status

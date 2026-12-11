@@ -108,6 +108,19 @@ const WORK_ACTION_TRANSITIONS = {
   REJECT: { from: ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'], to: 'REJECTED' },
 };
 
+// Stages that move a complaint along are the assigned officer's alone: no one
+// else starts, finishes or forwards someone else's work. The rule only binds
+// once a complaint has an assignee — unassigned work can be picked up by any
+// officer with the permission, and whoever starts it becomes the assignee.
+// REJECT is deliberately absent: a supervisor must be able to kill an invalid
+// complaint no matter who is holding it.
+const ASSIGNEE_ONLY_ACTIONS = ['START_WORK', 'COMPLETE', 'REASSIGN'];
+
+// Statuses that mean "the work is finished". Reaching one of these is the
+// COMPLETE stage, so the same assignment rule applies whichever endpoint is
+// used (work stage, legacy /resolve, or a raw status change).
+const COMPLETION_STATUSES = ['RESOLVED', 'COMPLETED'];
+
 // Photo options for the stamped evidence images
 const WORK_PHOTO_OPTIONS = {
   WIDTH: 1080,
@@ -149,6 +162,8 @@ module.exports = {
   COMPLAINT_LOCATION_RADIUS_METERS,
   WORK_ACTIONS,
   WORK_ACTION_TRANSITIONS,
+  ASSIGNEE_ONLY_ACTIONS,
+  COMPLETION_STATUSES,
   WORK_PHOTO_OPTIONS,
   SUPPORTED_LANGUAGES,
   NOTIFICATION_TYPES,

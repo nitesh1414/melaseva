@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
   Alert, ActivityIndicator, Linking, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as SecureStore from 'expo-secure-store';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
 
@@ -49,12 +50,28 @@ export default function ComplaintDetailScreen({ route, navigation }) {
     );
   };
 
-  // Stage availability mirrors the server's WORK_ACTION_TRANSITIONS
+  // Who am I — COMPLETE and REASSIGN belong to the assigned officer only
+  const [me, setMe] = useState(null);
+  useEffect(() => {
+    SecureStore.getItemAsync('userData')
+      .then((raw) => setMe(raw ? JSON.parse(raw) : null))
+      .catch(() => setMe(null));
+  }, []);
+
+  // Stage availability mirrors the server's WORK_ACTION_TRANSITIONS plus the
+  // assignment rule: the holder closes the work out or hands it on.
   const OPEN_STATUSES = ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'];
-  const canStart = ['ASSIGNED', 'REOPENED', 'ESCALATED'].includes(complaint.status);
-  const canComplete = complaint.status === 'IN_PROGRESS';
-  const canReassign = OPEN_STATUSES.includes(complaint.status);
+  const assigneeId = complaint.assignedTo?._id || complaint.assignedTo || null;
+  const assigneeName = complaint.assignedTo?.name || null;
+  // While the user is still loading, don't flash buttons the server may refuse.
+  const isAssignee = !!me && !!assigneeId && String(me._id || me.id) === String(assigneeId);
+  const holdsWork = !assigneeId || isAssignee;
+
+  const canStart = ['ASSIGNED', 'REOPENED', 'ESCALATED'].includes(complaint.status) && holdsWork;
+  const canComplete = complaint.status === 'IN_PROGRESS' && holdsWork;
+  const canReassign = OPEN_STATUSES.includes(complaint.status) && holdsWork;
   const canReject = OPEN_STATUSES.includes(complaint.status);
+  const lockedOut = OPEN_STATUSES.includes(complaint.status) && !holdsWork;
   const workLog = complaint.workLog || [];
 
   const actionColor = (a) => ({
@@ -199,7 +216,19 @@ export default function ComplaintDetailScreen({ route, navigation }) {
           </TouchableOpacity>
         )}
 
-        {!canStart && !canComplete && !canReassign && !canReject && (
+        {/* Completed and Reassign belong to whoever holds the work — say so
+            rather than leaving the reader wondering where the buttons went */}
+        {lockedOut && (
+          <View style={styles.lockNote}>
+            <Ionicons name="lock-closed" size={15} color="#92400e" />
+            <Text style={styles.lockNoteText}>
+              This work is assigned to {assigneeName || t('anotherOfficer')}. Only
+              they can mark it completed or send it to another department.
+            </Text>
+          </View>
+        )}
+
+        {!canStart && !canComplete && !canReassign && !canReject && !lockedOut && (
           <Text style={styles.workDone}>
             This work is {String(complaint.status || '').replace(/_/g, ' ').toLowerCase()} — no further stages available.
           </Text>
@@ -264,6 +293,11 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', padding: 16, gap: 12, marginTop: 12 },
   actionBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   actionBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  lockNote: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: '#fef3c7', borderRadius: 10, padding: 12, marginTop: 4,
+  },
+  lockNoteText: { flex: 1, fontSize: 12, color: '#92400e', lineHeight: 17 },
   workSection: { backgroundColor: '#fff', marginHorizontal: 12, marginTop: 12, borderRadius: 12, padding: 16 },
   workTitle: { fontSize: 15, fontWeight: 'bold', color: '#1e293b' },
   workHint: { fontSize: 12, color: '#64748b', marginTop: 4, marginBottom: 12, lineHeight: 17 },
