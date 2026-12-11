@@ -16,6 +16,7 @@ const statusColors = {
   RESOLVED: '#22c55e',
   CLOSED: '#6b7280',
   REJECTED: '#ef4444',
+  REASSIGNED: '#8b5cf6',
 };
 
 export default function OfficerDashboard({ navigation, route }) {
@@ -23,12 +24,19 @@ export default function OfficerDashboard({ navigation, route }) {
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState('assigned'); // assigned, resolved
+  // myWork  : assigned to me and not finished — ASSIGNED / IN_PROGRESS / REOPENED
+  // resolved: finished (resolved) or handed on (reassigned)
+  const [filter, setFilter] = useState('myWork');
 
   const fetchComplaints = useCallback(async () => {
     try {
-      const status = filter === 'assigned' ? 'ASSIGNED' : 'RESOLVED';
-      const response = await api.get(`/complaints?status=${status}&limit=50`);
+      // "My Work" must keep showing a complaint after it moves from ASSIGNED to
+      // IN_PROGRESS — otherwise pressing Start Work makes it disappear and the
+      // assigned staff member can never complete it.
+      const query = filter === 'resolved'
+        ? 'status=RESOLVED,CLOSED,REJECTED,REASSIGNED&limit=50'
+        : 'status=ASSIGNED,IN_PROGRESS,REOPENED,ESCALATED&limit=50';
+      const response = await api.get(`/complaints?${query}`);
       if (response.data.success) {
         setComplaints(response.data.data);
       }
@@ -71,6 +79,12 @@ export default function OfficerDashboard({ navigation, route }) {
           <Ionicons name="time-outline" size={14} color="#64748b" />
           <Text style={styles.metaText}>{new Date(item.createdAt).toLocaleDateString()}</Text>
         </View>
+        {item.workLog?.length > 0 && (
+          <View style={styles.meta}>
+            <Ionicons name="document-text-outline" size={14} color="#64748b" />
+            <Text style={styles.metaText}>{item.workLog.length} {t('logs')}</Text>
+          </View>
+        )}
         <View style={styles.meta}>
           <Ionicons name="alert-circle-outline" size={14} color="#64748b" />
           <Text style={styles.metaText}>{item.priority}</Text>
@@ -106,16 +120,20 @@ export default function OfficerDashboard({ navigation, route }) {
 
       <View style={styles.filterRow}>
         <TouchableOpacity
-          style={[styles.filterBtn, filter === 'assigned' && styles.filterBtnActive]}
-          onPress={() => setFilter('assigned')}
+          style={[styles.filterBtn, filter === 'myWork' && styles.filterBtnActive]}
+          onPress={() => setFilter('myWork')}
         >
-          <Text style={[styles.filterText, filter === 'assigned' && styles.filterTextActive]}>{t('assigned')}</Text>
+          <Text style={[styles.filterText, filter === 'myWork' && styles.filterTextActive]}>
+            {t('myWork')}
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.filterBtn, filter === 'resolved' && styles.filterBtnActive]}
           onPress={() => setFilter('resolved')}
         >
-          <Text style={[styles.filterText, filter === 'resolved' && styles.filterTextActive]}>{t('resolved')}</Text>
+          <Text style={[styles.filterText, filter === 'resolved' && styles.filterTextActive]}>
+            {t('resolved')}
+          </Text>
         </TouchableOpacity>
       </View>
 

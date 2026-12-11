@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
   Alert, ActivityIndicator, Linking, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
+import { useFocusEffect } from '@react-navigation/native';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
 
@@ -16,8 +17,30 @@ const statusColors = {
 
 export default function ComplaintDetailScreen({ route, navigation }) {
   const { t } = useLanguage();
-  const { complaint } = route.params;
+  // Keep our own copy: after a stage is recorded the complaint's status moves,
+  // and the screen has to show that straight away rather than the stale object
+  // passed in by the list.
+  const [complaint, setComplaint] = useState(route.params?.complaint);
   const [loading, setLoading] = useState(false);
+
+  const reload = useCallback(async () => {
+    try {
+      const res = await api.get(`/complaints/${complaint._id}`);
+      if (res.data?.success) setComplaint(res.data.data);
+    } catch (e) {
+      console.log('refresh failed', e?.message);
+    }
+  }, [complaint?._id]);
+
+  // Refresh whenever the screen comes back into focus (e.g. returning from
+  // WorkStage) but not on the very first mount, where params are already fresh.
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) { firstFocus.current = false; return; }
+      reload();
+    }, [reload])
+  );
 
   const statusLabel = (s) => t(`status_${s}`) !== `status_${s}` ? t(`status_${s}`) : (s || '').replace(/_/g, ' ');
 
@@ -73,6 +96,8 @@ export default function ComplaintDetailScreen({ route, navigation }) {
   const canReject = OPEN_STATUSES.includes(complaint.status);
   const lockedOut = OPEN_STATUSES.includes(complaint.status) && !holdsWork;
   const workLog = complaint.workLog || [];
+  // Newest first, so the most recent movement is at the top.
+  const statusHistory = [...(complaint.statusHistory || [])].reverse();
 
   const actionColor = (a) => ({
     START_WORK: '#f59e0b', COMPLETE: '#16a34a', REASSIGN: '#6366f1', REJECT: '#ef4444',
@@ -149,17 +174,30 @@ export default function ComplaintDetailScreen({ route, navigation }) {
         </View>
       )}
 
-      {/* Timeline */}
-      {complaint.timeline && complaint.timeline.length > 0 && (
+      {/* Status history — every status the complaint has passed through, with
+          who moved it and why. This is what staff read when a complaint comes
+          back to them or lands in their Resolved list. */}
+      {statusHistory.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('timeline')}</Text>
-          {complaint.timeline.map((event, index) => (
+          <Text style={styles.sectionTitle}>{t('statusHistory')}</Text>
+          {statusHistory.map((entry, index) => (
             <View key={index} style={styles.timelineItem}>
-              <View style={styles.timelineDot} />
+              <View style={[styles.timelineDot, { backgroundColor: statusColors[entry.status] || '#94a3b8' }]} />
               <View style={styles.timelineContent}>
-                <Text style={styles.timelineText}>{event.action}</Text>
+                <View style={styles.historyHead}>
+                  <View style={[styles.statusBadge, { backgroundColor: statusColors[entry.status] || '#6b7280' }]}>
+                    <Text style={styles.statusBadgeText}>{statusLabel(entry.status)}</Text>
+                  </View>
+                  {entry.fromStatus && (
+                    <Text style={styles.historyFrom}>from {statusLabel(entry.fromStatus)}</Text>
+                  )}
+                </View>
+                {entry.remarks ? (
+                  <Text style={styles.timelineText}>{entry.remarks}</Text>
+                ) : null}
                 <Text style={styles.timelineTime}>
-                  {new Date(event.timestamp).toLocaleString()}
+                  {entry.changedAt ? new Date(entry.changedAt).toLocaleString() : ''}
+                  {entry.changedBy?.name ? ` · ${entry.changedBy.name}` : ''}
                 </Text>
               </View>
             </View>
@@ -285,6 +323,8 @@ const styles = StyleSheet.create({
   mapLinkText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
   coords: { fontSize: 12, color: '#94a3b8', marginTop: 4 },
   image: { width: 150, height: 150, borderRadius: 8, marginRight: 8 },
+  historyHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 },
+  historyFrom: { fontSize: 10, color: '#94a3b8' },
   timelineItem: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12, paddingLeft: 8 },
   timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginTop: 6 },
   timelineContent: { marginLeft: 12 },

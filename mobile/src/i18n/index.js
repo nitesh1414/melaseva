@@ -191,6 +191,11 @@ const translations = {
     status_NEW: 'New', status_RECEIVED: 'Received', status_VERIFICATION: 'Verification',
     status_ASSIGNED: 'Assigned', status_IN_PROGRESS: 'In Progress', status_RESOLVED: 'Resolved',
     status_CLOSED: 'Closed', status_REJECTED: 'Rejected', status_VERIFIED: 'Verified',
+    status_REOPENED: 'Reopened', status_ESCALATED: 'Escalated',
+    status_REASSIGNED: 'Reassigned', status_INVALID: 'Invalid', status_DUPLICATE: 'Duplicate',
+    myWork: 'My Work',
+    logs: 'logs',
+    statusHistory: 'Status History',
   },
   hi: {
     appName: 'मेला सेवा',
@@ -368,6 +373,11 @@ const translations = {
     status_NEW: 'नई', status_RECEIVED: 'प्राप्त', status_VERIFICATION: 'सत्यापन',
     status_ASSIGNED: 'सौंपी गई', status_IN_PROGRESS: 'प्रगति पर', status_RESOLVED: 'निवारित',
     status_CLOSED: 'बंद', status_REJECTED: 'अस्वीकृत', status_VERIFIED: 'सत्यापित',
+    status_REOPENED: 'पुनः खोला', status_ESCALATED: 'उच्चीकृत',
+    status_REASSIGNED: 'पुनः सौंपा', status_INVALID: 'अमान्य', status_DUPLICATE: 'दोहरा',
+    myWork: 'मेरा काम',
+    logs: 'लॉग',
+    statusHistory: 'स्थिति इतिहास',
   },
   mr: {
     appName: 'मेळा सेवा',
@@ -545,6 +555,11 @@ const translations = {
     status_NEW: 'नवीन', status_RECEIVED: 'प्राप्त', status_VERIFICATION: 'पडताळणी',
     status_ASSIGNED: 'नियुक्त', status_IN_PROGRESS: 'प्रगतीपथावर', status_RESOLVED: 'निवारित',
     status_CLOSED: 'बंद', status_REJECTED: 'नाकारले', status_VERIFIED: 'पडताळले',
+    status_REOPENED: 'पुन्हा उघडले', status_ESCALATED: 'वरिष्ठांकडे',
+    status_REASSIGNED: 'पुन्हा सोपवले', status_INVALID: 'अवैध', status_DUPLICATE: 'दुहेरी',
+    myWork: 'माझे काम',
+    logs: 'लॉग',
+    statusHistory: 'स्थिती इतिहास',
   },
 };
 

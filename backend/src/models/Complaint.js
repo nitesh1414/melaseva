@@ -141,6 +141,13 @@ const complaintSchema = new mongoose.Schema({
   reassignedAt: { type: Date },
   rejectedAt: { type: Date },
   reassignmentCount: { type: Number, default: 0 },
+  // Who held the work before it was handed on — lets the previous officer see
+  // it in their Resolved list and lets the new department see where it came
+  // from. Never used for authorisation.
+  reassignedFrom: {
+    department: { type: mongoose.Schema.Types.ObjectId, ref: 'Department' },
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  },
 
   // ── Assigned-work lifecycle log (mobile staff app) ──────────────────
   // One entry per stage the assignee moves the complaint through. Every entry

@@ -240,7 +240,7 @@ exports.getComplaints = async (req, res) => {
   try {
     const {
       page = 1, limit = 20, status, department, priority,
-      assignedTo, sector, road, event, search,
+      assignedTo, assignedToMe, sector, road, event, search,
       startDate, endDate, sort = '-createdAt',
     } = req.query;
 
@@ -254,16 +254,32 @@ exports.getComplaints = async (req, res) => {
     if (req.user) {
       const perms = require('../../../shared/constants/roles').ROLE_PERMISSIONS[req.user.role] || [];
       if (perms.includes('complaint:view_assigned')) {
-        query.assignedTo = req.user._id;
+        // Officers see what is assigned to them, plus the work they handed on
+        // (so a reassigned complaint stays in their history instead of
+        // vanishing). A reassignment clears assignedTo, so without this the
+        // previous holder would lose all trace of it.
+        query.$and = [{
+          $or: [
+            { assignedTo: req.user._id },
+            { 'reassignedFrom.assignedTo': req.user._id },
+          ],
+        }];
       } else if (perms.includes('complaint:view_department')) {
         query.department = req.user.department ? req.user.department._id : undefined;
       }
     }
 
-    if (status) query.status = status;
+    // status accepts a comma separated list so a single "still with me" tab
+    // can cover everything from assigned through in progress.
+    if (status) {
+      const list = String(status).split(',').map((x) => x.trim()).filter(Boolean);
+      query.status = list.length > 1 ? { $in: list } : list[0];
+    }
     if (department) query.department = department;
     if (priority) query.priority = priority;
     if (assignedTo) query.assignedTo = assignedTo;
+    // Convenience for the staff dashboard: "everything assigned to me".
+    if (assignedToMe === 'true' || assignedToMe === '1') query.assignedTo = req.user._id;
     if (sector) query['address.sector'] = sector;
     if (road) query['address.road'] = road;
 
@@ -1349,6 +1365,8 @@ exports.submitWorkAction = async (req, res) => {
 
     const fromStatus = complaint.status;
     const toStatus = transition.to;
+    const fromDepartmentId = complaint.department;
+    const fromAssigneeId = complaint.assignedTo;
 
     // Persist photos (already stamped on-device with GIS + asset info)
     const photos = files.map((file, i) => {
@@ -1380,13 +1398,18 @@ exports.submitWorkAction = async (req, res) => {
 
     // Apply the stage's effect
     complaint.status = toStatus;
-    complaint.statusHistory.push({
-      status: toStatus,
-      changedAt: new Date(),
-      changedBy: req.user._id,
-      remarks: `${action.replace(/_/g, ' ')} — ${String(reason).trim()}`,
-      fromStatus,
-    });
+    // A reassignment ends up as REASSIGNED for the officer who handed it on,
+    // which its own branch records below — pushing ASSIGNED here first would
+    // log a status the complaint never really sat in.
+    if (action !== WORK_ACTIONS.REASSIGN) {
+      complaint.statusHistory.push({
+        status: toStatus,
+        changedAt: new Date(),
+        changedBy: req.user._id,
+        remarks: `${action.replace(/_/g, ' ')} — ${String(reason).trim()}`,
+        fromStatus,
+      });
+    }
 
     if (action === WORK_ACTIONS.START_WORK) {
       complaint.assignedTo = complaint.assignedTo || req.user._id;
@@ -1415,9 +1438,26 @@ exports.submitWorkAction = async (req, res) => {
     }
 
     if (action === WORK_ACTIONS.REASSIGN) {
+      // The officer who passed this on is done with it: record the hand-off on
+      // their view of the complaint so it leaves their "My Work" queue and
+      // shows in their Resolved tab, then move the work to the new department.
+      //
+      // The department target is the reassignment; the status records where the
+      // complaint sits for the person who forwarded it.
       complaint.department = targetDept._id;
       complaint.assignedTo = undefined;
       complaint.reassignedAt = new Date();
+      complaint.reassignedFrom = { department: fromDepartmentId, assignedTo: fromAssigneeId };
+      // For the officer who handed it on this work is finished — it moves to
+      // their Resolved list and stops counting as theirs to act on.
+      complaint.status = COMPLAINT_STATUS.REASSIGNED;
+      complaint.statusHistory.push({
+        status: COMPLAINT_STATUS.REASSIGNED,
+        changedAt: new Date(),
+        changedBy: req.user._id,
+        remarks: `Reassigned to ${targetDept.name} — ${String(reason).trim()}`,
+        fromStatus: fromStatus,
+      });
       const counts = complaint.reassignmentCount || 0;
       complaint.reassignmentCount = counts + 1;
     }

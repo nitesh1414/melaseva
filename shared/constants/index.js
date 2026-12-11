@@ -12,6 +12,9 @@ const COMPLAINT_STATUS = {
   INVALID: 'INVALID',
   REOPENED: 'REOPENED',
   ESCALATED: 'ESCALATED',
+  // Handed on to another department. A terminal state for the officer who
+  // passed it on: it leaves their queue and shows in their Resolved tab.
+  REASSIGNED: 'REASSIGNED',
 };
 
 // Complaint Priorities
@@ -102,10 +105,12 @@ const WORK_ACTIONS = {
 
 // action → { from: [allowed current statuses], to: resulting status }
 const WORK_ACTION_TRANSITIONS = {
-  START_WORK: { from: ['ASSIGNED', 'REOPENED', 'ESCALATED'], to: 'IN_PROGRESS' },
+  // REASSIGNED is terminal for the officer who handed the work on but initial
+  // for the department receiving it, so they can pick it up or reject it.
+  START_WORK: { from: ['ASSIGNED', 'REASSIGNED', 'REOPENED', 'ESCALATED'], to: 'IN_PROGRESS' },
   COMPLETE: { from: ['IN_PROGRESS'], to: 'RESOLVED' },
-  REASSIGN: { from: ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'], to: 'ASSIGNED' },
-  REJECT: { from: ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'], to: 'REJECTED' },
+  REASSIGN: { from: ['ASSIGNED', 'REASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'], to: 'ASSIGNED' },
+  REJECT: { from: ['ASSIGNED', 'REASSIGNED', 'IN_PROGRESS', 'REOPENED', 'ESCALATED'], to: 'REJECTED' },
 };
 
 // Stages that move a complaint along are the assigned officer's alone: no one
