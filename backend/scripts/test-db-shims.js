@@ -169,4 +169,46 @@ function comparable(val) {
   console.log('· shim 5 already applied');
 }
 
+
+// ── shim 6 ──────────────────────────────────────────────────────────────
+// $regex ignores a sibling $options, so a case-insensitive search such as
+// { $regex: 'water', $options: 'i' } is evaluated case-SENSITIVELY. A search
+// then returns rows from find() while countDocuments() reports 0, and the list
+// shows "0-0 of 0" next to a visible row.
+//
+// compileFieldCondition() iterates the operator keys in order, so the $regex
+// branch can read $options from the enclosing field spec if we make it visible.
+mt = fs.readFileSync(MT, 'utf8');
+if (!mt.includes('SHIM 6')) {
+  const pairs = [
+    [
+      "    case '$regex': {\n      const flags = operand instanceof RegExp ? operand.flags : '';",
+      "    case '$regex': { // SHIM 6\n      const flags = operand instanceof RegExp ? operand.flags : currentOptions;",
+    ],
+    [
+      'function compileOperator(field, op, operand) {',
+      "let currentOptions = ''; // SHIM 6\n\nfunction compileOperator(field, op, operand) {",
+    ],
+    [
+      '  const ops = [];\n  for (const [op, operand] of Object.entries(condition)) {',
+      "  currentOptions = typeof condition.$options === 'string' ? condition.$options : ''; // SHIM 6\n  const ops = [];\n  for (const [op, operand] of Object.entries(condition)) {",
+    ],
+  ];
+  let ok = true;
+  for (const [a, b] of pairs) {
+    if (!mt.includes(a)) {
+      ok = false;
+      console.log('! shim 6 anchor missing: ' + a.split('\n')[0]);
+      break;
+    }
+    mt = mt.replace(a, b);
+  }
+  if (ok) {
+    fs.writeFileSync(MT, mt);
+    console.log('✓ shim 6: $regex honours $options');
+  }
+} else {
+  console.log('· shim 6 already applied');
+}
+
 console.log('\nTest DB shims ready.');
