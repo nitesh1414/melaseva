@@ -6,7 +6,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "check:hooks": "node scripts/check-hooks.js",
+    "check": "node scripts/check-hooks.js && echo \"static checks passed\""
   },
   "dependencies": {
     "expo": "~58.0.0",
