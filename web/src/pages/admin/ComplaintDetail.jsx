@@ -518,7 +518,7 @@ export default function ComplaintDetail() {
               <div className="mt-4 pt-4 border-t space-y-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Select Staff Member *</label>
-                  <select className="input w-full" value={assignUserId} onChange={(e) => setAssignUserId(e.target.value)}>
+                  <select className="input w-full" value={assignUserId} onChange={(e) => setAssignUserId(e.target.value)} aria-label="Select Staff Member">
                     <option value="">-- Choose Staff --</option>
                     {(staffUsers || []).map(u => (
                       <option key={u._id} value={u._id}>
@@ -625,8 +625,7 @@ export default function ComplaintDetail() {
                 value={newDeptId}
                 onChange={(e) => setNewDeptId(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                required
-              >
+                required aria-label="Select New Department">
                 <option value="">-- Select Department --</option>
                 {departments?.map((dept) => (
                   <option key={dept._id} value={dept._id}>

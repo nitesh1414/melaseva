@@ -53,7 +53,9 @@ export default {
           900: '#06070b',
           700: '#2c313a',
           500: '#5b6472',
-          400: '#8b94a3',
+          // WCAG AA: 4.54:1 on canvas, 4.71:1 on slate-100, 4.97:1 on white.
+          // The old #8b94a3 was 2.87:1 — fine-looking, unreadable for many.
+          400: '#667085',
         },
       },
       fontFamily: {

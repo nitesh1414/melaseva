@@ -7,7 +7,17 @@ import { FiChevronRight } from 'react-icons/fi';
  *
  * <PageHeader title="Complaints" subtitle="…" actions={<button/>} />
  */
-export default function PageHeader({ title, subtitle, actions, breadcrumb = [], children }) {
+export default function PageHeader({
+  title,
+  subtitle,
+  actions,
+  breadcrumb = [],
+  children,
+  // Inside the panel the Layout owns the page's single h1, so the visible
+  // title is an h2. Standalone pages (public statement) pass level={1}.
+  level = 2,
+}) {
+  const Heading = level === 1 ? 'h1' : 'h2';
   return (
     <div className="mb-6 animate-fade-up">
       {breadcrumb.length > 0 && (
@@ -27,7 +37,7 @@ export default function PageHeader({ title, subtitle, actions, breadcrumb = [], 
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-bold tracking-tight text-ink-900 leading-tight">{title}</h1>
+          <Heading className="text-[22px] font-bold tracking-tight text-ink-900 leading-tight">{title}</Heading>
           {subtitle && <p className="text-sm text-ink-400 mt-1">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 flex-shrink-0">{actions}</div>}

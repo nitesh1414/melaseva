@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import useStripChartFocus from '../../hooks/useStripChartFocus';
 import { useQuery } from '@tanstack/react-query';
 import { complaintAPI, mastersAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
@@ -30,6 +31,9 @@ export default function Reports() {
     queryFn: () => mastersAPI.listDepartments({ event: eventId }).then(res => res.data.data),
     enabled: !!eventId,
   });
+
+  const chartsRef = useRef(null);
+  useStripChartFocus(chartsRef);
 
   const stats = statsData?.summary || {};
   const deptStats = statsData?.departmentStats || [];
@@ -66,7 +70,7 @@ export default function Reports() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="label">Report Type</label>
-            <select className="input" value={reportType} onChange={(e) => setReportType(e.target.value)}>
+            <select className="input" value={reportType} onChange={(e) => setReportType(e.target.value)} aria-label="Report Type">
               <option value="complaint">Complaint Report</option>
               <option value="department">Department Report</option>
               <option value="asset">Asset Report</option>
@@ -75,12 +79,12 @@ export default function Reports() {
             </select>
           </div>
           <div>
-            <label className="label">Start Date</label>
-            <input type="date" className="input" value={dateRange.startDate} onChange={(e) => setDateRange({...dateRange, startDate: e.target.value})} />
+            <label className="label" htmlFor="report-start-date">Start Date</label>
+            <input id="report-start-date" type="date" className="input" value={dateRange.startDate} onChange={(e) => setDateRange({...dateRange, startDate: e.target.value})} />
           </div>
           <div>
-            <label className="label">End Date</label>
-            <input type="date" className="input" value={dateRange.endDate} onChange={(e) => setDateRange({...dateRange, endDate: e.target.value})} />
+            <label className="label" htmlFor="report-end-date">End Date</label>
+            <input id="report-end-date" type="date" className="input" value={dateRange.endDate} onChange={(e) => setDateRange({...dateRange, endDate: e.target.value})} />
           </div>
           <div className="flex items-end">
             <button className="btn-primary w-full flex items-center justify-center" onClick={() => toast.success('Report generated')}>
@@ -140,10 +144,12 @@ export default function Reports() {
       )}
 
       {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div ref={chartsRef} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card">
           <h3 className="text-lg font-semibold mb-4">Department-wise Statistics</h3>
           {deptStats.length > 0 ? (
+            <>
+            <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={deptStats.map(d => ({ name: d.department?.name || 'Unknown', total: d.total, resolved: d.resolved, overdue: d.overdue }))}>
                 <CartesianGrid strokeDasharray="3 3" />
@@ -156,6 +162,20 @@ export default function Reports() {
                 <Bar dataKey="overdue" fill="#ef4444" name="Overdue" />
               </BarChart>
             </ResponsiveContainer>
+            </div>
+            <table className="sr-only">
+              <caption>Department-wise statistics</caption>
+              <thead><tr><th scope="col">Department</th><th scope="col">Total</th><th scope="col">Resolved</th><th scope="col">Overdue</th></tr></thead>
+              <tbody>
+                {deptStats.map(d => (
+                  <tr key={d.department?._id || d.department?.name}>
+                    <th scope="row">{d.department?.name || 'Unknown'}</th>
+                    <td>{d.total}</td><td>{d.resolved}</td><td>{d.overdue}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            </>
           ) : (
             <p className="text-gray-500 text-center py-8">No data available</p>
           )}
@@ -163,9 +183,12 @@ export default function Reports() {
 
         <div className="card">
           <h3 className="text-lg font-semibold mb-4">Status Distribution</h3>
+          {/* The legend below repeats these numbers as text, so the SVG is decorative. */}
           {stats.total > 0 ? (
+            <>
+            <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
+              <PieChart tabIndex={-1}>
                 <Pie data={[
                   { name: 'New', value: stats.new || 0 },
                   { name: 'Assigned', value: stats.assigned || 0 },
@@ -179,6 +202,11 @@ export default function Reports() {
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
+            </div>
+            <ul className="sr-only">
+              {[["New",stats.new],["Assigned",stats.assigned],["In Progress",stats.inProgress],["Resolved",stats.resolved],["Closed",stats.closed]].map(([k,v])=>(<li key={k}>{k}: {v||0}</li>))}
+            </ul>
+            </>
           ) : (
             <p className="text-gray-500 text-center py-8">No data available</p>
           )}

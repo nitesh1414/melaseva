@@ -449,7 +449,7 @@ export default function DepartmentCategory() {
               <div>
                 <label className="label">Status</label>
                 <select className="input" value={deptForm.status}
-                  onChange={(e) => setDeptForm({...deptForm, status: e.target.value})}>
+                  onChange={(e) => setDeptForm({...deptForm, status: e.target.value})} aria-label="Status">
                   <option value="ACTIVE">Active</option>
                   <option value="INACTIVE">Inactive</option>
                 </select>
@@ -488,7 +488,7 @@ export default function DepartmentCategory() {
               <div>
                 <label className="label">Department *</label>
                 <select className="input" value={catForm.department}
-                  onChange={(e) => setCatForm({...catForm, department: e.target.value})} required>
+                  onChange={(e) => setCatForm({...catForm, department: e.target.value})} required aria-label="Department">
                   <option value="">Select Department</option>
                   {(departments || []).map(d => <option key={d._id} value={d._id}>{d.name} ({d.code})</option>)}
                 </select>
@@ -508,7 +508,7 @@ export default function DepartmentCategory() {
               <div>
                 <label className="label">Default Priority</label>
                 <select className="input" value={catForm.defaultPriority}
-                  onChange={(e) => setCatForm({...catForm, defaultPriority: e.target.value})}>
+                  onChange={(e) => setCatForm({...catForm, defaultPriority: e.target.value})} aria-label="Default Priority">
                   <option value="LOW">Low</option>
                   <option value="MEDIUM">Medium</option>
                   <option value="HIGH">High</option>

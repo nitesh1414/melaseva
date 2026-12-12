@@ -316,7 +316,7 @@ export default function MasterData() {
                   {!editing && (
                     <div>
                       <label className="label">Scope</label>
-                      <select className="input" value={entryForm.eventScope} onChange={(e) => setEntryForm({ ...entryForm, eventScope: e.target.value })}>
+                      <select className="input" value={entryForm.eventScope} onChange={(e) => setEntryForm({ ...entryForm, eventScope: e.target.value })} aria-label="Scope">
                         <option value="global">Global — all events</option>
                         <option value="event">This event only</option>
                       </select>
@@ -346,7 +346,7 @@ export default function MasterData() {
                   {tab.kind === 'sector' && (
                     <div>
                       <label className="label">Zone</label>
-                      <select className="input" value={geoForm.zone} onChange={(e) => setGeoForm({ ...geoForm, zone: e.target.value })}>
+                      <select className="input" value={geoForm.zone} onChange={(e) => setGeoForm({ ...geoForm, zone: e.target.value })} aria-label="Zone">
                         <option value="">No zone</option>
                         {(zones || []).map(z => <option key={z._id} value={z._id}>{z.name}</option>)}
                       </select>
@@ -355,7 +355,7 @@ export default function MasterData() {
                   {tab.kind === 'road' && (
                     <div>
                       <label className="label">Sector</label>
-                      <select className="input" value={geoForm.sector} onChange={(e) => setGeoForm({ ...geoForm, sector: e.target.value })}>
+                      <select className="input" value={geoForm.sector} onChange={(e) => setGeoForm({ ...geoForm, sector: e.target.value })} aria-label="Sector">
                         <option value="">No sector</option>
                         {(sectors || []).map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
                       </select>
@@ -367,7 +367,7 @@ export default function MasterData() {
                   </div>
                   <div>
                     <label className="label">Status</label>
-                    <select className="input" value={geoForm.status} onChange={(e) => setGeoForm({ ...geoForm, status: e.target.value })}>
+                    <select className="input" value={geoForm.status} onChange={(e) => setGeoForm({ ...geoForm, status: e.target.value })} aria-label="Status">
                       <option value="ACTIVE">Active</option>
                       <option value="INACTIVE">Inactive</option>
                     </select>

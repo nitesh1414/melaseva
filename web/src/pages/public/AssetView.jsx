@@ -67,7 +67,7 @@ export default function AssetView() {
       <div className="bg-primary-800 text-white p-4">
         <div className="max-w-lg mx-auto flex items-center justify-between">
           <div className="flex items-center">
-            <div className="w-10 h-10 bg-saffron-500 rounded-lg flex items-center justify-center mr-3">
+            <div className="w-10 h-10 bg-saffron-700 rounded-lg flex items-center justify-center mr-3">
               <span className="text-white font-bold">MS</span>
             </div>
             <div>

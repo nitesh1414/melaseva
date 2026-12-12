@@ -308,8 +308,7 @@ export default function EventManagement() {
                 <select
                   className="input"
                   value={formData.status}
-                  onChange={(e) => setFormData({...formData, status: e.target.value})}
-                >
+                  onChange={(e) => setFormData({...formData, status: e.target.value})} aria-label="Status">
                   <option value="DRAFT">Draft</option>
                   <option value="ACTIVE">Active</option>
                   <option value="INACTIVE">Inactive</option>

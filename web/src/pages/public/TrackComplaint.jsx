@@ -67,7 +67,7 @@ export default function TrackComplaint() {
       <div className="bg-primary-800 text-white p-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center">
-            <div className="w-10 h-10 bg-saffron-500 rounded-lg flex items-center justify-center mr-3">
+            <div className="w-10 h-10 bg-saffron-700 rounded-lg flex items-center justify-center mr-3">
               <span className="text-white font-bold">MS</span>
             </div>
             <h1 className="font-bold text-lg">{t('trackComplaint')}</h1>

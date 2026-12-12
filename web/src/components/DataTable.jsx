@@ -37,6 +37,7 @@ export default function DataTable({
   pageSizeOptions = [10, 20, 50, 100],
   defaultPageSize = 20,
   emptyMessage = 'No data found',
+  searchPlaceholder = 'Search all columns...',
   className = '',
   title = '',
 }) {
@@ -262,7 +263,8 @@ export default function DataTable({
               <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
               <input
                 type="text"
-                placeholder="Search all columns..."
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder || 'Search all columns'}
                 value={searchQuery}
                 onChange={(e) => handleSearch(e.target.value)}
                 className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm
@@ -270,7 +272,7 @@ export default function DataTable({
                            focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500"
               />
               {searchQuery && (
-                <button onClick={() => handleSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <button type="button" onClick={() => handleSearch('')} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                   <FiX size={16} />
                 </button>
               )}
@@ -332,7 +334,7 @@ export default function DataTable({
               <div className="relative">
                 <button
                   onClick={() => { setShowExportMenu(v => !v); setShowVisibilityMenu(false); }}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 text-sm transition-colors"
                 >
                   <FiDownload size={15} />
                   <span className="hidden sm:inline">Export</span>
@@ -364,7 +366,7 @@ export default function DataTable({
               {visibleColumns.map((column, idx) => (
                 <th
                   key={colId(column, idx)}
-                  className={`px-4 py-3 text-left text-[11px] font-semibold text-ink-400 uppercase tracking-[0.06em]
+                  className={`px-4 py-3 text-left text-[11px] font-semibold text-ink-500 uppercase tracking-[0.06em]
                               whitespace-nowrap bg-slate-50/70 border-b border-slate-100 ${
                     enableSorting && column.sortable !== false && (column.accessorKey || column.exportValue)
                       ? 'cursor-pointer hover:text-ink-900 select-none transition-colors' : ''
@@ -447,8 +449,7 @@ export default function DataTable({
             <select
               value={pageSize}
               onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-              className="border border-slate-200 rounded-lg px-2 py-1"
-            >
+              className="border border-slate-200 rounded-lg px-2 py-1" aria-label="Rows per page">
               {pageSizeOptions.map(size => (<option key={size} value={size}>{size}</option>))}
             </select>
             <span>entries</span>

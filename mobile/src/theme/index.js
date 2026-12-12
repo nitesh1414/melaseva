@@ -19,12 +19,12 @@ export const THEMES = {
   },
   saffron: {
     id: 'saffron', name: 'Mela Saffron',
-    primary: '#ea580c', primaryDark: '#c2410c', primaryLight: '#fff7ed',
+    primary: '#c2410c', primaryDark: '#9a3412', primaryLight: '#fff7ed',
     accent: '#f59e0b', canvas: '#fdfaf7', ink: '#1c1917', muted: '#78716c',
   },
   teal: {
     id: 'teal', name: 'Civic Teal',
-    primary: '#0d9488', primaryDark: '#0f766e', primaryLight: '#f0fdfa',
+    primary: '#0f766e', primaryDark: '#115e59', primaryLight: '#f0fdfa',
     accent: '#0ea5e9', canvas: '#f7fbfb', ink: '#0f172a', muted: '#5b6472',
   },
   plum: {
@@ -34,6 +34,8 @@ export const THEMES = {
   },
 };
 
+// WCAG AA (4.5:1 with white): the mobile and web palettes must agree, and
+// every `primary` is used as a button surface with white text.
 // `soft` is the tinted surface used behind icons, chips and hint cards.
 // Exposed as an alias so screens read naturally without memorising `primaryLight`.
 Object.values(THEMES).forEach((t) => {

@@ -114,9 +114,9 @@ export default function ComplaintList() {
       accessorKey: 'priority',
       cell: (row) => (
         <span className={`text-xs font-medium ${
-          row.priority === 'CRITICAL' ? 'text-red-600' :
-          row.priority === 'HIGH' ? 'text-orange-600' :
-          row.priority === 'MEDIUM' ? 'text-yellow-600' : 'text-gray-600'
+          row.priority === 'CRITICAL' ? 'text-red-700' :
+          row.priority === 'HIGH' ? 'text-orange-700' :
+          row.priority === 'MEDIUM' ? 'text-yellow-800' : 'text-gray-600'
         }`}>
           {row.priority}
         </span>
@@ -128,14 +128,14 @@ export default function ComplaintList() {
       cell: (row) => row.assignedTo ? (
         <span className="text-green-700 font-medium">{row.assignedTo.name}</span>
       ) : (
-        <span className="text-gray-400 italic">Unassigned</span>
+        <span className="text-ink-400 italic">Unassigned</span>
       ),
     },
     {
       header: 'Actions',
       cell: (row) => (
         <div className="flex items-center space-x-2">
-          <Link to={`/complaints/${row._id}`} className="text-primary-600 hover:text-primary-800" title="View details">
+          <Link to={`/complaints/${row._id}`} className="text-primary-600 hover:text-primary-800" aria-label={`View details for ${row.complaintNumber || 'this complaint'}`}>
             <FiEye size={18} />
           </Link>
           {canAssign && row.status !== 'CLOSED' && (
@@ -155,6 +155,7 @@ export default function ComplaintList() {
                 }
               }}
               className={`p-1 rounded ${assigningId === row._id ? 'bg-primary-100 text-primary-700' : 'text-amber-600 hover:bg-amber-50'}`}
+              aria-label={row.assignedTo ? `Re-assign ${row.complaintNumber || 'complaint'}` : `Assign staff to ${row.complaintNumber || 'complaint'}`}
               title={row.assignedTo ? 'Re-assign' : 'Assign staff'}
             >
               <FiUserPlus size={16} />
@@ -175,7 +176,7 @@ export default function ComplaintList() {
       {/* Filters */}
       <div className="card">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <select className="input" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}>
+          <select className="input" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })} aria-label="All Status">
             <option value="">All Status</option>
             <option value="NEW">New</option>
             <option value="ASSIGNED">Assigned</option>
@@ -184,13 +185,13 @@ export default function ComplaintList() {
             <option value="CLOSED">Closed</option>
             <option value="ESCALATED">Escalated</option>
           </select>
-          <select className="input" value={filters.department} onChange={(e) => setFilters({ ...filters, department: e.target.value, page: 1 })}>
+          <select className="input" value={filters.department} onChange={(e) => setFilters({ ...filters, department: e.target.value, page: 1 })} aria-label="All Departments">
             <option value="">All Departments</option>
             {(departments || []).map(d => (
               <option key={d._id} value={d._id}>{d.name}</option>
             ))}
           </select>
-          <select className="input" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value, page: 1 })}>
+          <select className="input" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value, page: 1 })} aria-label="All Priorities">
             <option value="">All Priorities</option>
             <option value="CRITICAL">Critical</option>
             <option value="HIGH">High</option>
@@ -220,8 +221,7 @@ export default function ComplaintList() {
               <select
                 className="input w-full text-sm"
                 value={assignData.department}
-                onChange={(e) => setAssignData({ ...assignData, department: e.target.value, assignedTo: '' })}
-              >
+                onChange={(e) => setAssignData({ ...assignData, department: e.target.value, assignedTo: '' })} aria-label="Department">
                 <option value="">All Depts</option>
                 {(departments || []).map(d => (
                   <option key={d._id} value={d._id}>{d.name}</option>
@@ -233,8 +233,7 @@ export default function ComplaintList() {
               <select
                 className="input w-full text-sm"
                 value={assignData.assignedTo}
-                onChange={(e) => setAssignData({ ...assignData, assignedTo: e.target.value })}
-              >
+                onChange={(e) => setAssignData({ ...assignData, assignedTo: e.target.value })} aria-label="Assign to Officer">
                 <option value="">-- Select Officer --</option>
                 {(staffUsers || []).map(u => (
                   <option key={u._id} value={u._id}>
@@ -248,8 +247,7 @@ export default function ComplaintList() {
               <select
                 className="input w-full text-sm"
                 value={assignData.priority}
-                onChange={(e) => setAssignData({ ...assignData, priority: e.target.value })}
-              >
+                onChange={(e) => setAssignData({ ...assignData, priority: e.target.value })} aria-label="Priority">
                 <option value="CRITICAL">Critical</option>
                 <option value="HIGH">High</option>
                 <option value="MEDIUM">Medium</option>

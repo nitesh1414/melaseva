@@ -190,7 +190,7 @@ export default function QRCodeManagement() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800">QR Codes</h1>
+        <h2 className="text-2xl font-bold text-gray-800">QR Codes</h2>
         <p className="text-sm text-gray-500 mt-1">Every QR code with the asset it is bound to</p>
       </div>
 

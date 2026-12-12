@@ -219,8 +219,7 @@ export default function FacilityList() {
           <select
             className="input"
             value={filters.type}
-            onChange={(e) => setFilters({ ...filters, type: e.target.value, page: 1 })}
-          >
+            onChange={(e) => setFilters({ ...filters, type: e.target.value, page: 1 })} aria-label="All Types">
             <option value="">All Types</option>
             {facilityTypes.map(t => (
               <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
@@ -264,8 +263,7 @@ export default function FacilityList() {
                 <select
                   className="input"
                   value={formData.type}
-                  onChange={(e) => setFormData({...formData, type: e.target.value})}
-                >
+                  onChange={(e) => setFormData({...formData, type: e.target.value})} aria-label="Name">
                   <option value="">Select Type</option>
                   {facilityTypes.map(t => (
                     <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
@@ -277,8 +275,7 @@ export default function FacilityList() {
                 <select
                   className="input"
                   value={formData.department}
-                  onChange={(e) => setFormData({...formData, department: e.target.value})}
-                >
+                  onChange={(e) => setFormData({...formData, department: e.target.value})} aria-label="Department (optional)">
                   <option value="">None — not linked to a department</option>
                   {(departments || []).map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
                 </select>
@@ -381,8 +378,7 @@ export default function FacilityList() {
                 <select
                   className="input"
                   value={formData.status}
-                  onChange={(e) => setFormData({...formData, status: e.target.value})}
-                >
+                  onChange={(e) => setFormData({...formData, status: e.target.value})} aria-label="Status">
                   <option value="ACTIVE">Active</option>
                   <option value="INACTIVE">Inactive</option>
                   <option value="TEMPORARILY_CLOSED">Temporarily Closed</option>

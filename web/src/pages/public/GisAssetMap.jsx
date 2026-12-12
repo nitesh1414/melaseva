@@ -220,7 +220,7 @@ export default function GisAssetMap() {
                           .filter(Boolean).join(' · ')}
                       </p>
                       {p.address && (
-                        <p className="text-[11px] text-slate-400 truncate">{p.address}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{p.address}</p>
                       )}
                       <span className={`inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${ACCURACY_TONE[accuracyBand(p.gpsAccuracy).tone]}`}>
                         <FiCrosshair size={9} />

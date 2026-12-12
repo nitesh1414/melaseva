@@ -2,6 +2,8 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../contexts/AuthContext';
 import { useBranding } from '../../contexts/BrandingContext';
 import { useState, useEffect, useMemo } from 'react';
+import AccessibilityToolbar from '../a11y/AccessibilityToolbar';
+import { FaUniversalAccess } from 'react-icons/fa';
 import {
   FiHome, FiAlertCircle, FiMap, FiUsers, FiSettings, FiMenu, FiX,
   FiLogOut, FiGrid, FiMapPin, FiBarChart2, FiBox, FiBell,
@@ -43,6 +45,13 @@ const NAV_GROUPS = [
       { key: 'events', path: '/events', icon: FiSettings, label: 'Events' },
       { key: 'masters', path: '/masters', icon: FiDatabase, label: 'Master Data' },
       { key: 'qrCodes', path: '/qr-codes', icon: FiBox, label: 'QR Codes' },
+    ],
+  },
+  {
+    // Its own group so the compliance report is discoverable, not buried.
+    label: 'Compliance',
+    items: [
+      { key: 'accessibility', path: '/accessibility', icon: FaUniversalAccess, label: 'Accessibility' },
     ],
   },
 ];
@@ -111,6 +120,9 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen bg-canvas">
+      {/* WCAG 2.4.1 Bypass Blocks — the first thing a keyboard user reaches. */}
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+
       {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-ink-900/30 backdrop-blur-[2px] lg:hidden animate-fade-in"
@@ -146,7 +158,7 @@ export default function Layout() {
               </span>
             )}
           </Link>
-          <button onClick={() => setMobileOpen(false)} className="lg:hidden ml-auto text-ink-400 hover:text-ink-900">
+          <button onClick={() => setMobileOpen(false)} aria-label="Close navigation menu" className="lg:hidden ml-auto text-ink-400 hover:text-ink-900">
             <FiX size={20} />
           </button>
         </div>
@@ -210,11 +222,14 @@ export default function Layout() {
       <div className={`${mainMargin} transition-[padding] duration-300 ease-smooth`}>
         <header className="sticky top-0 z-30 bg-canvas/85 backdrop-blur-md border-b border-slate-200/60">
           <div className="flex items-center gap-3 h-16 px-4 lg:px-7">
-            <button onClick={() => setMobileOpen(true)} className="lg:hidden text-ink-500 hover:text-ink-900">
+            <button onClick={() => setMobileOpen(true)} aria-label="Open navigation menu" className="lg:hidden text-ink-500 hover:text-ink-900">
               <FiMenu size={22} />
             </button>
 
             <div className="min-w-0 flex-1">
+              {/* The layout owns the page's single h1. It is visually matched
+                  to the top bar but exposed to assistive tech as the heading,
+                  so every route has exactly one, in a stable position. */}
               <h1 className="text-[15px] font-semibold text-ink-900 truncate">
                 {activeItem?.label || pageTitle}
               </h1>
@@ -291,10 +306,13 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="px-4 lg:px-7 py-5 lg:py-6">
+        <main id="main-content" tabIndex={-1} className="px-4 lg:px-7 py-5 lg:py-6 focus:outline-none">
           <Outlet />
         </main>
       </div>
+
+      {/* Available on every authenticated page */}
+      <AccessibilityToolbar />
 
       {/* Command palette */}
       {paletteOpen && (

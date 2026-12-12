@@ -242,16 +242,14 @@ export default function UserList() {
           <select
             className="input"
             value={filters.role}
-            onChange={(e) => setFilters({ ...filters, role: e.target.value, page: 1 })}
-          >
+            onChange={(e) => setFilters({ ...filters, role: e.target.value, page: 1 })} aria-label="All Roles">
             <option value="">All Roles</option>
             {ROLES.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
           </select>
           <select
             className="input"
             value={filters.department}
-            onChange={(e) => setFilters({ ...filters, department: e.target.value, page: 1 })}
-          >
+            onChange={(e) => setFilters({ ...filters, department: e.target.value, page: 1 })} aria-label="All Departments">
             <option value="">All Departments</option>
             {(departments || []).map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
           </select>
@@ -365,8 +363,7 @@ export default function UserList() {
                 <select
                   className="input"
                   value={formData.role}
-                  onChange={(e) => setFormData({...formData, role: e.target.value})}
-                >
+                  onChange={(e) => setFormData({...formData, role: e.target.value})} aria-label="Role">
                   {ROLES.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
                 </select>
               </div>
@@ -375,8 +372,7 @@ export default function UserList() {
                 <select
                   className="input"
                   value={formData.department}
-                  onChange={(e) => setFormData({...formData, department: e.target.value, category: ''})}
-                >
+                  onChange={(e) => setFormData({...formData, department: e.target.value, category: ''})} aria-label="Department">
                   <option value="">Select Department</option>
                   {(departments || []).map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
                 </select>
@@ -387,8 +383,7 @@ export default function UserList() {
                   className="input"
                   value={formData.category}
                   onChange={(e) => setFormData({...formData, category: e.target.value})}
-                  disabled={!formData.department}
-                >
+                  disabled={!formData.department} aria-label="Category (within department)">
                   <option value="">{formData.department ? 'Select Category (optional)' : 'Select a department first'}</option>
                   {(deptCategories || []).map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
                 </select>
@@ -399,8 +394,7 @@ export default function UserList() {
                   <select
                     className="input"
                     value={formData.status}
-                    onChange={(e) => setFormData({...formData, status: e.target.value})}
-                  >
+                    onChange={(e) => setFormData({...formData, status: e.target.value})} aria-label="Status">
                     <option value="ACTIVE">Active</option>
                     <option value="INACTIVE">Inactive</option>
                     <option value="SUSPENDED">Suspended</option>

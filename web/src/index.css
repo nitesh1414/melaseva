@@ -106,7 +106,7 @@
     @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold
            tracking-wide whitespace-nowrap;
   }
-  .badge-new         { @apply badge bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/15; }
+  .badge-new         { @apply badge bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/15; }
   .badge-received    { @apply badge bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/15; }
   .badge-assigned    { @apply badge bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15; }
   .badge-in-progress { @apply badge bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/15; }
@@ -188,4 +188,94 @@ body { top: 0 !important; }
   border-radius: 12px !important;
   border: 1px solid #e2e8f0 !important;
   box-shadow: 0 8px 24px -8px rgba(16,24,40,0.18) !important;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Accessibility preferences (set from Accessibility → Preferences)
+   Baseline is WCAG 2.1 AA; everything here is an optional enhancement.
+   ───────────────────────────────────────────────────────────────────── */
+
+/* 1.4.4 Resize text — scale the root so rem-based type grows together. */
+html {
+  font-size: calc(16px * var(--a11y-text-scale, 1));
+}
+
+/* 2.3.3 Animation from interactions — honour the in-app switch as well as
+   the OS setting handled above. */
+.a11y-reduce-motion *,
+.a11y-reduce-motion *::before,
+.a11y-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* 1.4.1 Use of colour — links get a second, non-colour cue. */
+.a11y-underline-links a:not([class*="btn"]):not([role="button"]) {
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}
+
+/* 1.4.6 Contrast enhanced — darken muted text and firm up borders. */
+.a11y-high-contrast {
+  --tw-prose-body: #000;
+}
+.a11y-high-contrast .text-ink-400,
+.a11y-high-contrast .text-ink-500,
+.a11y-high-contrast .text-slate-400,
+.a11y-high-contrast .text-slate-500,
+.a11y-high-contrast .text-gray-400,
+.a11y-high-contrast .text-gray-500 {
+  color: #111827 !important;
+}
+.a11y-high-contrast .card,
+.a11y-high-contrast .panel,
+.a11y-high-contrast table {
+  border-color: #4b5563 !important;
+}
+.a11y-high-contrast :focus-visible {
+  outline: 3px solid #000 !important;
+  outline-offset: 2px;
+}
+
+/* Readable spacing — helps readers with dyslexia without changing the font
+   stack, so it cannot break layout metrics. */
+.a11y-readable-font body,
+.a11y-readable-font p,
+.a11y-readable-font li,
+.a11y-readable-font td,
+.a11y-readable-font th,
+.a11y-readable-font label,
+.a11y-readable-font button,
+.a11y-readable-font input,
+.a11y-readable-font select,
+.a11y-readable-font textarea {
+  letter-spacing: 0.03em;
+  word-spacing: 0.14em;
+  line-height: 1.85 !important;
+}
+
+/* Skip link — first thing a keyboard user reaches. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background: rgb(var(--brand-600));
+  color: #fff;
+  font-weight: 600;
+  border-radius: 0 0 0.75rem 0;
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: 0;
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+
+@media print {
+  .skip-link,
+  .no-print { display: none !important; }
 }

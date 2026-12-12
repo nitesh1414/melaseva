@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import useStripChartFocus from '../../hooks/useStripChartFocus';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { complaintAPI } from '../../services/api';
@@ -112,6 +113,9 @@ export default function Dashboard() {
     { name: 'Resolved', value: stats.resolved || 0, color: '#10b981' },
     { name: 'Closed', value: stats.closed || 0, color: '#94a3b8' },
   ].filter((d) => d.value > 0);
+
+  const pieRef = useRef(null);
+  useStripChartFocus(pieRef);
 
   // Bucket keys come back as numbers from MongoDB. Some lightweight backends
   // echo the aggregation expression itself, and rendering that would put
@@ -351,9 +355,9 @@ export default function Dashboard() {
             <h2 className="panel-title">Status mix</h2>
             <p className="panel-sub mt-0.5 mb-3">Where complaints sit today</p>
             {pieData.length > 0 ? (
-              <div className="relative">
+              <div className="relative" ref={pieRef} aria-hidden="true">
                 <ResponsiveContainer width="100%" height={190}>
-                  <PieChart>
+                  <PieChart tabIndex={-1}>
                     <Pie
                       data={pieData}
                       cx="50%"
@@ -363,6 +367,8 @@ export default function Dashboard() {
                       paddingAngle={3}
                       dataKey="value"
                       stroke="none"
+                      rootTabIndex={-1}
+                      isAnimationActive={false}
                     >
                       {pieData.map((entry) => (
                         <Cell key={entry.name} fill={entry.color} />
@@ -381,6 +387,7 @@ export default function Dashboard() {
             ) : (
               <EmptyChart label="Nothing recorded yet" height={190} />
             )}
+            <p className="sr-only">{total} complaints in total.</p>
             <ul className="mt-2 space-y-1.5">
               {pieData.map((d) => (
                 <li key={d.name} className="flex items-center gap-2 text-xs">

@@ -418,7 +418,7 @@ export default function PublicComplaint() {
       <div className="bg-primary-800 text-white p-4">
         <div className="max-w-lg mx-auto flex items-center justify-between">
           <div className="flex items-center">
-            <div className="w-10 h-10 bg-saffron-500 rounded-lg flex items-center justify-center mr-3">
+            <div className="w-10 h-10 bg-saffron-700 rounded-lg flex items-center justify-center mr-3">
               <span className="text-white font-bold">MS</span>
             </div>
             <h1 className="font-bold text-lg">{t('registerComplaint')}</h1>
@@ -453,11 +453,11 @@ export default function PublicComplaint() {
         {/* Location Status */}
         <div className="flex items-center text-xs mb-4 px-1">
           {locating ? (
-            <span className="text-amber-600 flex items-center"><div className="animate-spin h-3 w-3 border border-amber-500 rounded-full border-t-transparent mr-1.5" /> Getting your location...</span>
+            <span className="text-amber-700 flex items-center"><div className="animate-spin h-3 w-3 border border-amber-600 rounded-full border-t-transparent mr-1.5" /> Getting your location...</span>
           ) : userLocation ? (
             <span className="text-green-600 flex items-center"><FiMapPin className="mr-1" size={12} /> Location captured ({userLocation.latitude.toFixed(4)}, {userLocation.longitude.toFixed(4)})</span>
           ) : (
-            <span className="text-amber-600 flex items-center">
+            <span className="text-amber-700 flex items-center">
               <FiMapPin className="mr-1" size={12} />
               {locationError === 'unavailable-context'
                 ? 'Location is blocked on an insecure (http://) connection'
@@ -473,7 +473,7 @@ export default function PublicComplaint() {
         {/* Explain and offer a retry instead of a silent dead end */}
         {!userLocation && !locating && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 flex items-start">
-            <FiAlertCircle className="text-amber-600 mr-2 mt-0.5 flex-shrink-0" />
+            <FiAlertCircle className="text-amber-700 mr-2 mt-0.5 flex-shrink-0" />
             <div className="text-sm text-amber-800">
               {locationError === 'unavailable-context' ? (
                 <>
@@ -518,7 +518,7 @@ export default function PublicComplaint() {
         {taggedPoint && (
           distanceToAsset == null ? (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 flex items-start">
-              <FiMapPin className="text-amber-600 mr-2 mt-0.5 flex-shrink-0" />
+              <FiMapPin className="text-amber-700 mr-2 mt-0.5 flex-shrink-0" />
               <div className="text-sm text-amber-800">
                 <p className="font-medium">Location verification required</p>
                 <p>Allow location access and stay within <strong>{radius} m</strong> of the QR code to register this complaint.</p>
@@ -566,7 +566,7 @@ export default function PublicComplaint() {
           <div>
             <label className="label">{t('department')} *</label>
             <select className="input" value={formData.department}
-              onChange={(e) => setFormData({...formData, department: e.target.value, category: ''})} required>
+              onChange={(e) => setFormData({...formData, department: e.target.value, category: ''})} required aria-label="Select Department">
               <option value="">Select Department</option>
               {(departments || []).map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
             </select>
@@ -576,7 +576,7 @@ export default function PublicComplaint() {
             <label className="label">{t('category')}</label>
             {displayCategories.length > 0 ? (
               <select className="input" value={formData.category}
-                onChange={(e) => setFormData({...formData, category: e.target.value})}>
+                onChange={(e) => setFormData({...formData, category: e.target.value})} aria-label="Select Category (or type below)">
                 <option value="">Select Category (or type below)</option>
                 {displayCategories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
                 <option value="__other__">Other (type in description)</option>
@@ -590,7 +590,7 @@ export default function PublicComplaint() {
 
           <div>
             <label className="label">{t('priority')}</label>
-            <select className="input" value={formData.priority} onChange={(e) => setFormData({...formData, priority: e.target.value})}>
+            <select className="input" value={formData.priority} onChange={(e) => setFormData({...formData, priority: e.target.value})} aria-label="Low">
               <option value="LOW">Low</option>
               <option value="MEDIUM">Medium</option>
               <option value="HIGH">High</option>
@@ -607,7 +607,7 @@ export default function PublicComplaint() {
           <div>
             <label className="label flex items-center">
               <FiCamera className="mr-1" /> Evidence Photos
-              <span className="text-gray-400 font-normal ml-1">(with location)</span>
+              <span className="text-ink-400 font-normal ml-1">(with location)</span>
             </label>
             <div className="flex gap-2 mb-3">
               <button type="button" onClick={openCamera}
@@ -642,7 +642,7 @@ export default function PublicComplaint() {
                 ))}
               </div>
             )}
-            <p className="text-xs text-gray-400 mt-2">Photos are optional. GPS location will be embedded automatically.</p>
+            <p className="text-xs text-ink-400 mt-2">Photos are optional. GPS location will be embedded automatically.</p>
           </div>
 
           <button type="submit"

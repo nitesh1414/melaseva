@@ -62,7 +62,7 @@ export default function Feedback() {
           </div>
           <div>
             <label className="label">Service</label>
-            <select className="input" value={formData.service} onChange={(e) => setFormData({...formData, service: e.target.value})}>
+            <select className="input" value={formData.service} onChange={(e) => setFormData({...formData, service: e.target.value})} aria-label="Service">
               <option value="">Select Service</option>
               <option value="Electricity">Electricity</option>
               <option value="Water">Water</option>

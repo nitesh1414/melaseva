@@ -87,8 +87,8 @@ export default function AssetMap() {
   if (!apiKey) {
     return (
       <div className="card text-center py-12">
-        <p className="text-gray-500">Set <code className="bg-gray-100 px-1 rounded">VITE_GOOGLE_MAPS_API_KEY</code> in <code className="bg-gray-100 px-1 rounded">web/.env</code> to enable map</p>
-        <p className="text-sm text-gray-400 mt-2">{allMarkers.length} points to display</p>
+        <p className="text-gray-500">Set <code className="bg-gray-100 text-gray-800 px-1 rounded">VITE_GOOGLE_MAPS_API_KEY</code> in <code className="bg-gray-100 text-gray-800 px-1 rounded">web/.env</code> to enable map</p>
+        <p className="text-sm text-ink-400 mt-2">{allMarkers.length} points to display</p>
       </div>
     );
   }
@@ -108,7 +108,7 @@ export default function AssetMap() {
           </label>
           <label className="flex items-center text-sm"><input type="checkbox" checked={layers.facilities} onChange={(e) => setLayers({...layers, facilities: e.target.checked})} className="mr-2" />Facilities</label>
           <label className="flex items-center text-sm"><input type="checkbox" checked={layers.complaints} onChange={(e) => setLayers({...layers, complaints: e.target.checked})} className="mr-2" />Complaints</label>
-          <select className="input w-auto text-sm" value={assetTypeFilter} onChange={(e) => setAssetTypeFilter(e.target.value)}>
+          <select className="input w-auto text-sm" value={assetTypeFilter} onChange={(e) => setAssetTypeFilter(e.target.value)} aria-label="All Asset Types">
             <option value="">All Asset Types</option>
             {['ELECTRICAL_POLE', 'STREET_LIGHT', 'DISTRIBUTION_BOX', 'TRANSFORMER'].map(t => (
               <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>

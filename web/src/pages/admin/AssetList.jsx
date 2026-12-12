@@ -232,7 +232,7 @@ export default function AssetList() {
             <FiCheckCircle size={12} /> Tagged
           </span>
           {row.location?.coordinates && (
-            <div className="text-gray-400 font-mono mt-0.5">
+            <div className="text-ink-400 font-mono mt-0.5">
               {row.location.coordinates[1]?.toFixed(5)}, {row.location.coordinates[0]?.toFixed(5)}
             </div>
           )}
@@ -309,19 +309,19 @@ export default function AssetList() {
       {/* Filters */}
       <div className="card">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <select className="input" value={filters.assetType} onChange={(e) => setFilters({ ...filters, assetType: e.target.value, page: 1 })}>
+          <select className="input" value={filters.assetType} onChange={(e) => setFilters({ ...filters, assetType: e.target.value, page: 1 })} aria-label="All Types">
             <option value="">All Types</option>
             {assetTypes.map(t => (
               <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
             ))}
           </select>
-          <select className="input" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}>
+          <select className="input" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })} aria-label="All Status">
             <option value="">All Status</option>
             {ASSET_STATUSES.map(s => (
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
-          <select className="input" value={filters.gisTagged} onChange={(e) => setFilters({ ...filters, gisTagged: e.target.value, page: 1 })}>
+          <select className="input" value={filters.gisTagged} onChange={(e) => setFilters({ ...filters, gisTagged: e.target.value, page: 1 })} aria-label="All GIS States">
             <option value="">All GIS States</option>
             <option value="true">GIS Tagged</option>
             <option value="false">GIS Pending</option>
@@ -357,7 +357,7 @@ export default function AssetList() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="label">Asset Type * <span className="text-xs font-normal text-gray-400">(Master Data)</span></label>
-                  <select className="input" value={formData.assetType} onChange={(e) => setFormData({ ...formData, assetType: e.target.value })} required>
+                  <select className="input" value={formData.assetType} onChange={(e) => setFormData({ ...formData, assetType: e.target.value })} required aria-label="Asset Name">
                     <option value="">Select Type</option>
                     {assetTypes.map(t => (
                       <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
@@ -381,7 +381,7 @@ export default function AssetList() {
               </div>
               <div>
                 <label className="label">Department (optional)</label>
-                <select className="input" value={formData.department} onChange={(e) => setFormData({ ...formData, department: e.target.value })}>
+                <select className="input" value={formData.department} onChange={(e) => setFormData({ ...formData, department: e.target.value })} aria-label="Department (optional)">
                   <option value="">None</option>
                   {(departments || []).map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
                 </select>
@@ -393,7 +393,7 @@ export default function AssetList() {
               {editingAsset && (
                 <div>
                   <label className="label">Status</label>
-                  <select className="input" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })}>
+                  <select className="input" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} aria-label="Status">
                     {ASSET_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>

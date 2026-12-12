@@ -69,7 +69,7 @@ export default function PublicMap() {
         <div className="bg-primary-800 text-white p-4">
           <div className="max-w-4xl mx-auto flex items-center justify-between">
             <div className="flex items-center">
-              <div className="w-10 h-10 bg-saffron-500 rounded-lg flex items-center justify-center mr-3">
+              <div className="w-10 h-10 bg-saffron-700 rounded-lg flex items-center justify-center mr-3">
                 <span className="text-white font-bold">MS</span>
               </div>
               <h1 className="font-bold text-lg">{t('smartMap')}</h1>
@@ -85,14 +85,14 @@ export default function PublicMap() {
               <FiSearch className="absolute left-3 top-3 text-gray-400" />
               <input type="text" className="input pl-10" placeholder="Search facilities..." value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-            <select className="input w-auto" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <select className="input w-auto" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="All Types">
               <option value="">All Types</option>
               {FACILITY_TYPES.map(t => <option key={t} value={t}>{typeIcons[t]} {t.replace(/_/g, ' ')}</option>)}
             </select>
           </div>
           <div className="card text-center py-12">
             <FiMapPin size={40} className="mx-auto mb-3 text-gray-300" />
-            <p className="text-gray-500 mb-2">Set <code className="bg-gray-100 px-1 rounded">VITE_GOOGLE_MAPS_API_KEY</code> in <code className="bg-gray-100 px-1 rounded">web/.env</code></p>
+            <p className="text-gray-500 mb-2">Set <code className="bg-gray-100 text-gray-800 px-1 rounded">VITE_GOOGLE_MAPS_API_KEY</code> in <code className="bg-gray-100 text-gray-800 px-1 rounded">web/.env</code></p>
           </div>
           <div className="mt-4">
             <h3 className="font-semibold text-gray-800 mb-2">{t('nearbyFacilities')} ({filteredFacilities.length})</h3>
@@ -104,7 +104,7 @@ export default function PublicMap() {
                     <p className="font-medium text-sm">{f.name}</p>
                     <p className="text-xs text-gray-500">{f.type?.replace(/_/g, ' ')}</p>
                   </div>
-                  <button onClick={() => openInMaps(f.coordinates[1], f.coordinates[0])} className="text-primary-600 hover:text-primary-800">
+                  <button onClick={() => openInMaps(f.coordinates[1], f.coordinates[0])} aria-label={`Get directions to ${f.name || 'this facility'}`} className="text-primary-600 hover:text-primary-800">
                     <FiNavigation size={20} />
                   </button>
                 </div>
@@ -125,7 +125,7 @@ export default function PublicMap() {
       <div className="bg-primary-800 text-white p-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center">
-            <div className="w-10 h-10 bg-saffron-500 rounded-lg flex items-center justify-center mr-3">
+            <div className="w-10 h-10 bg-saffron-700 rounded-lg flex items-center justify-center mr-3">
               <span className="text-white font-bold">MS</span>
             </div>
             <h1 className="font-bold text-lg">{t('smartMap')}</h1>
@@ -143,7 +143,7 @@ export default function PublicMap() {
             <FiSearch className="absolute left-3 top-3 text-gray-400" />
             <input type="text" className="input pl-10" placeholder="Search facilities..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <select className="input w-auto" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+          <select className="input w-auto" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="All Types">
             <option value="">All Types</option>
             {FACILITY_TYPES.map(t => <option key={t} value={t}>{typeIcons[t]} {t.replace(/_/g, ' ')}</option>)}
           </select>
@@ -200,7 +200,7 @@ export default function PublicMap() {
                   <p className="font-medium text-sm">{f.name}</p>
                   <p className="text-xs text-gray-500">{f.type?.replace(/_/g, ' ')}</p>
                 </div>
-                <button onClick={() => openInMaps(f.coordinates[1], f.coordinates[0])} className="text-primary-600 hover:text-primary-800">
+                <button onClick={() => openInMaps(f.coordinates[1], f.coordinates[0])} aria-label={`Get directions to ${f.name || 'this facility'}`} className="text-primary-600 hover:text-primary-800">
                   <FiNavigation size={20} />
                 </button>
               </div>

@@ -10,11 +10,21 @@ import {
   FiPhone, FiMessageSquare, FiArrowRight, FiExternalLink
 } from 'react-icons/fi';
 
+// Marker colours — vivid on purpose, they sit on a map not on white text.
 const statusColors = {
   NEW: '#3b82f6', RECEIVED: '#6366f1', VERIFICATION: '#8b5cf6',
   ASSIGNED: '#f59e0b', IN_PROGRESS: '#f97316', RESOLVED: '#10b981',
   CLOSED: '#6b7280', ESCALATED: '#ef4444', REJECTED: '#dc2626',
   REOPENED: '#a855f7', DUPLICATE: '#9ca3af', INVALID: '#9ca3af',
+};
+
+// The same statuses as text on a 12% tint. The marker colours above only
+// reach 2.25:1 there, so pills use this darker set instead.
+const statusTextColors = {
+  NEW: '#1d4ed8', RECEIVED: '#4338ca', VERIFICATION: '#6d28d9',
+  ASSIGNED: '#92400e', IN_PROGRESS: '#c2410c', RESOLVED: '#047857',
+  CLOSED: '#475569', ESCALATED: '#b91c1c', REJECTED: '#991b1b',
+  REOPENED: '#7e22ce', DUPLICATE: '#4b5563', INVALID: '#4b5563',
 };
 
 function ControlRoomMap({ points = [], statusColors = {} }) {
@@ -25,7 +35,7 @@ function ControlRoomMap({ points = [], statusColors = {} }) {
   if (!apiKey) {
     return (
       <div className="h-full flex items-center justify-center bg-gray-50 text-sm text-gray-500">
-        Set <code className="bg-gray-200 px-1 rounded mx-1">VITE_GOOGLE_MAPS_API_KEY</code> in web/.env
+        Set <code className="bg-gray-200 text-gray-800 px-1 rounded mx-1">VITE_GOOGLE_MAPS_API_KEY</code> in web/.env
       </div>
     );
   }
@@ -207,8 +217,7 @@ export default function ControlRoom() {
             <select
               value={filter.status}
               onChange={(e) => setFilter({ ...filter, status: e.target.value })}
-              className="input text-sm py-1"
-            >
+              className="input text-sm py-1" aria-label="All Status">
               <option value="">All Status</option>
               <option value="NEW">New</option>
               <option value="ASSIGNED">Assigned</option>
@@ -218,8 +227,7 @@ export default function ControlRoom() {
             <select
               value={filter.department}
               onChange={(e) => setFilter({ ...filter, department: e.target.value })}
-              className="input text-sm py-1"
-            >
+              className="input text-sm py-1" aria-label="All Depts">
               <option value="">All Depts</option>
               {(deptsData || []).map(d => (
                 <option key={d._id} value={d._id}>{d.name}</option>
@@ -227,7 +235,7 @@ export default function ControlRoom() {
             </select>
           </div>
 
-          <div className="overflow-y-auto flex-1 space-y-2">
+          <div className="overflow-y-auto flex-1 space-y-2" tabIndex={0} role="region" aria-label="Live complaint feed">
             {isLoading ? (
               <p className="text-center text-gray-500 py-8">Loading...</p>
             ) : complaints.length === 0 ? (
@@ -247,7 +255,7 @@ export default function ControlRoom() {
                     </span>
                     <span
                       className="text-xs px-2 py-0.5 rounded-full font-medium"
-                      style={{ backgroundColor: statusColors[c.status] + '20', color: statusColors[c.status] }}
+                      style={{ backgroundColor: (statusTextColors[c.status] || '#475569') + '14', color: statusTextColors[c.status] || '#475569' }}
                     >
                       {c.status}
                     </span>
@@ -329,7 +337,7 @@ export default function ControlRoom() {
                   <span className="text-gray-500">Status:</span>
                   <span
                     className="ml-2 px-2 py-0.5 rounded-full text-xs font-medium"
-                    style={{ backgroundColor: statusColors[selectedComplaint.status] + '20', color: statusColors[selectedComplaint.status] }}
+                    style={{ backgroundColor: (statusTextColors[selectedComplaint.status] || '#475569') + '14', color: statusTextColors[selectedComplaint.status] || '#475569' }}
                   >
                     {selectedComplaint.status}
                   </span>
@@ -364,8 +372,7 @@ export default function ControlRoom() {
                 <select
                   className="input"
                   value={assignData.department}
-                  onChange={(e) => setAssignData({ ...assignData, department: e.target.value, assignedTo: '' })}
-                >
+                  onChange={(e) => setAssignData({ ...assignData, department: e.target.value, assignedTo: '' })} aria-label="Department (optional filter)">
                   <option value="">All Departments</option>
                   {(deptsData || []).map(d => (
                     <option key={d._id} value={d._id}>{d.name}</option>
@@ -378,8 +385,7 @@ export default function ControlRoom() {
                   className="input"
                   value={assignData.assignedTo}
                   onChange={(e) => setAssignData({ ...assignData, assignedTo: e.target.value })}
-                  required
-                >
+                  required aria-label="Assign to Officer">
                   <option value="">-- Select Officer --</option>
                   {(usersData || []).map(u => (
                     <option key={u._id} value={u._id}>
@@ -393,8 +399,7 @@ export default function ControlRoom() {
                 <select
                   className="input"
                   value={assignData.priority}
-                  onChange={(e) => setAssignData({ ...assignData, priority: e.target.value })}
-                >
+                  onChange={(e) => setAssignData({ ...assignData, priority: e.target.value })} aria-label="Priority">
                   <option value="CRITICAL">Critical</option>
                   <option value="HIGH">High</option>
                   <option value="MEDIUM">Medium</option>
