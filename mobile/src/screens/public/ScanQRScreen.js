@@ -130,8 +130,9 @@ export default function ScanQRScreen({ navigation }) {
     ]);
   };
 
-  if (!permission) {
-    // Animated scan line — a small signal that the camera is actually working.
+  // Animated scan line — a small signal that the camera is actually working.
+  // Declared here, above every early return, so the hook order stays stable
+  // across the permission states.
   const scanLine = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -144,7 +145,8 @@ export default function ScanQRScreen({ navigation }) {
     return () => loop.stop();
   }, [scanLine]);
 
-  return (
+  if (!permission) {
+    return (
       <View style={styles.center}>
         <Text style={styles.text}>{t('loading')}</Text>
       </View>
