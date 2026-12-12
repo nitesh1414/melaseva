@@ -105,6 +105,7 @@ app.use('/api', (req, res, next) => {
 
 // API Routes
 app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/translate', require('./routes/translateRoutes'));
 app.use('/api/complaints', require('./routes/complaintRoutes'));
 app.use('/api/assets', require('./routes/assetRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));

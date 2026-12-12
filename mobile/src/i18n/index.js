@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
+import api from '../services/api';
 
 /**
  * In-app language switching for the mobile UI (English / Hindi / Marathi),
@@ -12,7 +13,23 @@ export const LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English' },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
   { code: 'mr', name: 'Marathi', nativeName: 'मराठी' },
+  { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી' },
+  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা' },
+  { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
+  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు' },
+  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
+  { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം' },
+  { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
+  { code: 'or', name: 'Odia', nativeName: 'ଓଡ଼ିଆ' },
+  { code: 'as', name: 'Assamese', nativeName: 'অসমীয়া' },
+  { code: 'ur', name: 'Urdu', nativeName: 'اردو' },
+  { code: 'ne', name: 'Nepali', nativeName: 'नेपाली' },
 ];
+
+// English, Hindi and Marathi ship as hand-written strings — they load instantly
+// and read naturally. Every other language is fetched from Google Translate and
+// cached on the device, so the list can keep growing without more copywriting.
+export const BUILT_IN_LANGUAGES = ['en', 'hi', 'mr'];
 
 const translations = {
   en: {
@@ -567,29 +584,103 @@ const LanguageContext = createContext({
   language: 'en',
   setLanguage: () => {},
   t: (key) => key,
+  translating: false,
 });
+
+const CACHE_PREFIX = 'i18n.cache.';
+
+/**
+ * Look up a key in a language bundle, falling back to English and finally to
+ * the key itself. `t()` never returns undefined, so a missing string shows
+ * something readable rather than blank space.
+ */
+function lookup(language, key) {
+  const bundle = translations[language];
+  if (bundle && bundle[key] !== undefined) return bundle[key];
+  const en = translations.en;
+  return en[key] !== undefined ? en[key] : key;
+}
 
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState('en');
+  // Google-translated strings for languages we don't hand-write.
+  const [remote, setRemote] = useState({});
+  const [translating, setTranslating] = useState(false);
+  const pending = useRef(new Set());
+  const remoteRef = useRef(remote);
+  remoteRef.current = remote;
 
   useEffect(() => {
-    AsyncStorage.getItem('appLanguage').then(saved => {
-      if (saved && translations[saved]) setLanguageState(saved);
+    AsyncStorage.getItem('appLanguage').then(async (saved) => {
+      if (!saved || !LANGUAGES.some((l) => l.code === saved)) return;
+      setLanguageState(saved);
+      if (!BUILT_IN_LANGUAGES.includes(saved)) {
+        const cached = await loadCachedBundle(saved);
+        if (cached) setRemote((prev) => ({ ...prev, [saved]: cached }));
+      }
     }).catch(() => {});
   }, []);
 
-  const setLanguage = useCallback((code) => {
-    if (!translations[code]) return;
+  const setLanguage = useCallback(async (code) => {
+    if (!LANGUAGES.some((l) => l.code === code)) return;
     setLanguageState(code);
     AsyncStorage.setItem('appLanguage', code).catch(() => {});
+    if (!BUILT_IN_LANGUAGES.includes(code)) {
+      const cached = await loadCachedBundle(code);
+      if (cached) setRemote((prev) => ({ ...prev, [code]: cached }));
+    }
+  }, []);
+
+  /**
+   * Fetch any keys we don't have for this language from the server's Google
+   * Translate proxy, then memoise the whole bundle on the device.
+   */
+  const hydrate = useCallback(async (code, keys) => {
+    if (BUILT_IN_LANGUAGES.includes(code)) return;
+    const missing = keys.filter((k) => !remoteRef.current?.[code]?.[k] && !pending.current.has(`${code}:${k}`));
+    if (!missing.length) return;
+
+    missing.forEach((k) => pending.current.add(`${code}:${k}`));
+    setTranslating(true);
+    try {
+      const sources = missing.map((k) => lookup('en', k));
+      const res = await api.post('/translate', { texts: sources, target: code });
+      const out = res.data?.data?.translations || [];
+      const patch = {};
+      missing.forEach((k, i) => { patch[k] = out[i] || sources[i]; });
+
+      setRemote((prev) => {
+        const next = { ...prev, [code]: { ...(prev[code] || {}), ...patch } };
+        AsyncStorage.setItem(CACHE_PREFIX + code, JSON.stringify(next[code])).catch(() => {});
+        return next;
+      });
+    } catch (e) {
+      // Offline or the proxy is unavailable — English still renders, so the app
+      // stays usable instead of showing a wall of untranslated keys.
+      console.log('translate hydrate failed:', e?.message);
+    } finally {
+      missing.forEach((k) => pending.current.delete(`${code}:${k}`));
+      setTranslating(false);
+    }
   }, []);
 
   const t = useCallback((key) => {
-    return translations[language]?.[key] || translations.en[key] || key;
-  }, [language]);
+    const local = lookup(language, key);
+    // Hand-written bundles win; otherwise use what Google gave us.
+    if (BUILT_IN_LANGUAGES.includes(language)) return local;
+    return remote[language]?.[key] || local;
+  }, [language, remote]);
+
+  // When a generated language is active, translate the remaining English keys
+  // in the background so `t()` returns better copy on the next render.
+  useEffect(() => {
+    if (BUILT_IN_LANGUAGES.includes(language)) return;
+    const allKeys = Object.keys(translations.en);
+    hydrate(language, allKeys);
+  }, [language, hydrate]);
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, translating }}>
       {children}
     </LanguageContext.Provider>
   );
@@ -597,6 +688,30 @@ export function LanguageProvider({ children }) {
 
 export function useLanguage() {
   return useContext(LanguageContext);
+}
+
+async function loadCachedBundle(code) {
+  try {
+    const raw = await AsyncStorage.getItem(CACHE_PREFIX + code);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Translate arbitrary text (complaint descriptions, asset names) into the
+ * chosen language via the same proxy. Cached by the server, so a repeat view
+ * is free.
+ */
+export async function translateText(text, target) {
+  if (!text || !target || target === 'en') return text;
+  try {
+    const res = await api.post('/translate', { texts: [String(text)], target });
+    return res.data?.data?.translations?.[0] || text;
+  } catch {
+    return text;
+  }
 }
 
 /**

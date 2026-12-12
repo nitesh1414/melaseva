@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView,
-  Platform, ScrollView,
+  Platform, ScrollView, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
 import LanguageSelector from '../../components/LanguageSelector';
+import { useTheme } from '../../theme';
 
 export default function LoginScreen({ onLogin, navigation }) {
   const { t } = useLanguage();
@@ -62,14 +63,22 @@ export default function LoginScreen({ onLogin, navigation }) {
 
         {/* Language switcher */}
         <View style={styles.langBtn}>
-          <LanguageSelector color="#1d4ed8" showLabel />
+          <LanguageSelector variant="light" showLabel />
         </View>
 
         <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <Ionicons name="location" size={60} color="#1d4ed8" />
+          <View style={[styles.logoContainer, { backgroundColor: `${theme.primary}14` }]}>
+            {logoUrl ? (
+              <Image source={{ uri: logoUrl }} style={styles.logoImage} resizeMode="contain" />
+            ) : (
+              <View style={[styles.logoBadge, { backgroundColor: theme.primary }]}>
+                <Text style={styles.logoBadgeText}>
+                  {(projectName || 'MS').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+                </Text>
+              </View>
+            )}
           </View>
-          <Text style={styles.title}>{t('appName')}</Text>
+          <Text style={styles.title}>{projectName}</Text>
           <Text style={styles.subtitle}>{t('staffLogin')}</Text>
         </View>
 
@@ -123,7 +132,7 @@ export default function LoginScreen({ onLogin, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: 60 },
   backBtn: {
@@ -135,9 +144,15 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', marginBottom: 48 },
   logoContainer: {
     width: 100, height: 100, borderRadius: 50,
-    backgroundColor: '#eff6ff', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: theme.soft, justifyContent: 'center', alignItems: 'center',
     marginBottom: 16,
   },
+  logoImage: { width: 62, height: 62 },
+  logoBadge: {
+    width: 62, height: 62, borderRadius: 18,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  logoBadgeText: { color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
   title: { fontSize: 32, fontWeight: 'bold', color: '#1e293b' },
   subtitle: { fontSize: 14, color: '#64748b', marginTop: 4 },
   form: { gap: 16 },
@@ -150,7 +165,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, paddingVertical: 16, fontSize: 16, color: '#1e293b' },
   eyeIcon: { padding: 8 },
   loginButton: {
-    backgroundColor: '#1d4ed8', borderRadius: 12,
+    backgroundColor: theme.primary, borderRadius: 12,
     paddingVertical: 16, alignItems: 'center', marginTop: 8,
   },
   loginButtonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },

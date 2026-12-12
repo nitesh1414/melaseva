@@ -8,6 +8,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 const statusColors = {
   NEW: '#3b82f6', RECEIVED: '#8b5cf6', ASSIGNED: '#f59e0b',
@@ -16,6 +17,8 @@ const statusColors = {
 };
 
 export default function ComplaintDetailScreen({ route, navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   // Keep our own copy: after a stage is recorded the complaint's status moves,
   // and the screen has to show that straight away rather than the stale object
@@ -153,7 +156,7 @@ export default function ComplaintDetailScreen({ route, navigation }) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t('location')}</Text>
           <TouchableOpacity style={styles.mapLink} onPress={openMap}>
-            <Ionicons name="location" size={16} color="#1d4ed8" />
+            <Ionicons name="location" size={16} color={theme.primary} />
             <Text style={styles.mapLinkText}>{t('openInGoogleMaps')}</Text>
           </TouchableOpacity>
           <Text style={styles.coords}>
@@ -306,11 +309,11 @@ export default function ComplaintDetailScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   header: { backgroundColor: '#fff', padding: 20, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
   idRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  complaintId: { fontSize: 18, fontWeight: 'bold', color: '#1d4ed8' },
+  complaintId: { fontSize: 18, fontWeight: 'bold', color: theme.primary },
   badge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   badgeText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
   category: { fontSize: 16, color: '#475569', fontWeight: '600' },
@@ -320,13 +323,13 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   infoText: { fontSize: 14, color: '#475569' },
   mapLink: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  mapLinkText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  mapLinkText: { fontSize: 14, color: theme.primary, fontWeight: '600' },
   coords: { fontSize: 12, color: '#94a3b8', marginTop: 4 },
   image: { width: 150, height: 150, borderRadius: 8, marginRight: 8 },
   historyHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 },
   historyFrom: { fontSize: 10, color: '#94a3b8' },
   timelineItem: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12, paddingLeft: 8 },
-  timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginTop: 6 },
+  timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.primary, marginTop: 6 },
   timelineContent: { marginLeft: 12 },
   timelineText: { fontSize: 14, color: '#475569' },
   timelineTime: { fontSize: 12, color: '#94a3b8', marginTop: 2 },
@@ -356,6 +359,6 @@ const styles = StyleSheet.create({
   logTime: { fontSize: 10, color: '#94a3b8' },
   logReason: { fontSize: 13, color: '#334155', marginTop: 4 },
   logRemarks: { fontSize: 12, color: '#64748b', marginTop: 2, fontStyle: 'italic' },
-  logMeta: { fontSize: 11, color: '#1d4ed8', marginTop: 4 },
+  logMeta: { fontSize: 11, color: theme.primary, marginTop: 4 },
   logPhoto: { width: 90, height: 90, borderRadius: 6, marginRight: 8 },
 });

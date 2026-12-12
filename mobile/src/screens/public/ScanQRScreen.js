@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, Alert, TouchableOpacity, Linking, TextInput, Platform,
+  Animated, Easing, Vibration,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import { useLanguage } from '../../i18n';
 import LanguageSelector from '../../components/LanguageSelector';
+import { useTheme } from '../../theme';
 
 const STAFF_ROLES = [
   'SUPER_ADMIN', 'EVENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'DEPARTMENT_ADMIN',
@@ -37,6 +39,7 @@ function parseQR(data) {
 
 export default function ScanQRScreen({ navigation }) {
   const { t } = useLanguage();
+  const { theme } = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [lastScan, setLastScan] = useState(null);
@@ -128,7 +131,20 @@ export default function ScanQRScreen({ navigation }) {
   };
 
   if (!permission) {
-    return (
+    // Animated scan line — a small signal that the camera is actually working.
+  const scanLine = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanLine, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(scanLine, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scanLine]);
+
+  return (
       <View style={styles.center}>
         <Text style={styles.text}>{t('loading')}</Text>
       </View>
@@ -141,7 +157,7 @@ export default function ScanQRScreen({ navigation }) {
         <Ionicons name="camera" size={48} color="#94a3b8" />
         <Text style={styles.title}>{t('cameraPermission')}</Text>
         <Text style={styles.text}>{t('cameraPermissionText')}</Text>
-        <TouchableOpacity style={styles.button} onPress={requestPermission}>
+        <TouchableOpacity style={[styles.button, { backgroundColor: theme.primary }]} onPress={requestPermission}>
           <Text style={styles.buttonText}>{t('grantPermission')}</Text>
         </TouchableOpacity>
 
@@ -158,7 +174,7 @@ export default function ScanQRScreen({ navigation }) {
             onSubmitEditing={handleManualSubmit}
             placeholderTextColor="#94a3b8"
           />
-          <TouchableOpacity style={styles.button} onPress={handleManualSubmit}>
+          <TouchableOpacity style={[styles.button, { backgroundColor: theme.primary }]} onPress={handleManualSubmit}>
             <Text style={styles.buttonText}>{t('openGisTag')}</Text>
           </TouchableOpacity>
         </View>
@@ -182,12 +198,21 @@ export default function ScanQRScreen({ navigation }) {
           <View style={[styles.corner, styles.topRight]} />
           <View style={[styles.corner, styles.bottomLeft]} />
           <View style={[styles.corner, styles.bottomRight]} />
+          <Animated.View
+            style={[
+              styles.scanLine,
+              {
+                backgroundColor: theme.primary,
+                transform: [{ translateY: scanLine.interpolate({ inputRange: [0, 1], outputRange: [4, 238] }) }],
+              },
+            ]}
+          />
         </View>
         <Text style={styles.scanText}>
           {isStaff ? t('scanAssetQR') : t('pointCamera')}
         </Text>
         {isStaff && (
-          <View style={styles.staffHint}>
+          <View style={[styles.staffHint, { backgroundColor: theme.primary }]}>
             <Ionicons name="location" size={14} color="#fff" />
             <Text style={styles.staffHintText}>{t('gisTagAsset')} → GPS + {t('shortAddress')}</Text>
           </View>
@@ -195,7 +220,7 @@ export default function ScanQRScreen({ navigation }) {
       </View>
 
       {scanned && (
-        <TouchableOpacity style={styles.rescanBtn} onPress={resetScan}>
+        <TouchableOpacity style={[styles.rescanBtn, { backgroundColor: theme.primary }]} onPress={resetScan}>
           <Ionicons name="refresh" size={20} color="#fff" />
           <Text style={styles.rescanText}>{t('scanAgain')}</Text>
         </TouchableOpacity>
@@ -214,7 +239,7 @@ export default function ScanQRScreen({ navigation }) {
             onSubmitEditing={handleManualSubmit}
             placeholderTextColor="#cbd5e1"
           />
-          <TouchableOpacity style={styles.manualBarBtn} onPress={handleManualSubmit}>
+          <TouchableOpacity style={[styles.manualBarBtn, { backgroundColor: theme.primary }]} onPress={handleManualSubmit}>
             <Ionicons name="arrow-forward" size={20} color="#fff" />
           </TouchableOpacity>
         </View>
@@ -232,8 +257,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.4)',
     justifyContent: 'center', alignItems: 'center',
   },
-  scanFrame: { width: 250, height: 250, position: 'relative' },
-  corner: { position: 'absolute', width: 30, height: 30, borderColor: '#fff', borderWidth: 3 },
+  scanFrame: { width: 250, height: 250, position: 'relative', overflow: 'hidden', borderRadius: 20 },
+  corner: { position: 'absolute', width: 34, height: 34, borderColor: '#fff', borderWidth: 3, borderRadius: 6 },
+  scanLine: { position: 'absolute', left: 12, right: 12, height: 2.5, borderRadius: 2, opacity: 0.9 },
   topLeft: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0 },
   topRight: { top: 0, right: 0, borderLeftWidth: 0, borderBottomWidth: 0 },
   bottomLeft: { bottom: 0, left: 0, borderRightWidth: 0, borderTopWidth: 0 },
@@ -241,17 +267,17 @@ const styles = StyleSheet.create({
   scanText: { color: '#fff', fontSize: 16, marginTop: 24, textAlign: 'center', paddingHorizontal: 24 },
   staffHint: {
     flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10,
-    backgroundColor: 'rgba(29,78,216,0.85)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
   },
   staffHintText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   title: { fontSize: 20, fontWeight: 'bold', color: '#1e293b', marginTop: 16 },
   text: { fontSize: 14, color: '#64748b', marginTop: 8, textAlign: 'center' },
-  button: { backgroundColor: '#1d4ed8', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8, marginTop: 24 },
+  button: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, marginTop: 24 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   rescanBtn: {
     position: 'absolute', bottom: 88, alignSelf: 'center',
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#1d4ed8', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 24,
+    paddingHorizontal: 20, paddingVertical: 12, borderRadius: 24,
   },
   rescanText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   manualCard: { width: '100%', marginTop: 28 },
@@ -269,7 +295,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 12, fontSize: 14, color: '#1e293b',
   },
   manualBarBtn: {
-    width: 46, height: 46, borderRadius: 23, backgroundColor: '#1d4ed8',
+    width: 46, height: 46, borderRadius: 23,
     justifyContent: 'center', alignItems: 'center',
   },
 });

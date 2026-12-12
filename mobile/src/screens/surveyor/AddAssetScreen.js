@@ -10,10 +10,13 @@ import api from '../../services/api';
 import { getBrowserPosition } from '../../utils/geo';
 import { useLanguage } from '../../i18n';
 import LanguageSelector from '../../components/LanguageSelector';
+import { useTheme } from '../../theme';
 
 const FALLBACK_TYPES = ['Light Pole', 'Water Tap', 'Toilet', 'Medical Post', 'Emergency Station', 'Sign Board', 'Gate/Entry', 'Parking', 'Generator', 'Other'];
 
 export default function AddAssetScreen({ navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   const [name, setName] = useState('');
   const [assetType, setAssetType] = useState('');
@@ -184,10 +187,10 @@ export default function AddAssetScreen({ navigation }) {
           disabled={fetchingLocation}
         >
           {fetchingLocation ? (
-            <ActivityIndicator color="#1d4ed8" />
+            <ActivityIndicator color={theme.primary} />
           ) : (
             <>
-              <Ionicons name="navigate" size={18} color="#1d4ed8" />
+              <Ionicons name="navigate" size={18} color={theme.primary} />
               <Text style={styles.locationBtnText}>
                 {coords ? t('updateLocation') : t('captureLocation')}
               </Text>
@@ -197,7 +200,7 @@ export default function AddAssetScreen({ navigation }) {
       </View>
 
       <View style={styles.noteBox}>
-        <Ionicons name="qr-code" size={18} color="#1d4ed8" />
+        <Ionicons name="qr-code" size={18} color={theme.primary} />
         <Text style={styles.noteText}>
           QR code is generated automatically after saving. Print &amp; paste it on the asset, then scan it to add the GIS tag.
         </Text>
@@ -219,7 +222,7 @@ export default function AddAssetScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc', padding: 12 },
   section: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12 },
   label: { fontSize: 14, fontWeight: '600', color: '#475569', marginBottom: 8 },
@@ -233,7 +236,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
     borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc',
   },
-  typeChipActive: { backgroundColor: '#1d4ed8', borderColor: '#1d4ed8' },
+  typeChipActive: { backgroundColor: theme.primary, borderColor: theme.primary },
   typeText: { fontSize: 13, color: '#64748b' },
   typeTextActive: { color: '#fff', fontWeight: '600' },
   locationBox: {
@@ -245,16 +248,16 @@ const styles = StyleSheet.create({
   locationBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 8, paddingVertical: 12, borderRadius: 8,
-    borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#eff6ff',
+    borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: theme.soft,
   },
-  locationBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  locationBtnText: { fontSize: 14, color: theme.primary, fontWeight: '600' },
   noteBox: {
-    flexDirection: 'row', gap: 10, backgroundColor: '#eff6ff',
+    flexDirection: 'row', gap: 10, backgroundColor: theme.soft,
     borderRadius: 12, padding: 14, marginBottom: 12, alignItems: 'flex-start',
   },
-  noteText: { flex: 1, fontSize: 12, color: '#1e40af', lineHeight: 18 },
+  noteText: { flex: 1, fontSize: 12, color: theme.primaryDark, lineHeight: 18 },
   submitBtn: {
-    backgroundColor: '#1d4ed8', borderRadius: 12, paddingVertical: 16,
+    backgroundColor: theme.primary, borderRadius: 12, paddingVertical: 16,
     alignItems: 'center', marginTop: 4,
   },
   submitBtnText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },

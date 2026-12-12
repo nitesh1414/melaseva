@@ -2,12 +2,15 @@ import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 export default function HomeScreen({ navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
 
   const quickActions = [
-    { icon: 'qr-code', title: t('scanQRCode'), desc: t('scanQRDesc'), screen: 'Scan QR', color: '#1d4ed8' },
+    { icon: 'qr-code', title: t('scanQRCode'), desc: t('scanQRDesc'), screen: 'Scan QR', color: theme.primary },
     { icon: 'map', title: t('smartMap'), desc: t('smartMapDesc'), screen: 'Map', color: '#059669' },
     { icon: 'clipboard', title: t('registerComplaint'), desc: t('registerComplaintDesc'), screen: 'Register', color: '#dc2626' },
     { icon: 'search', title: t('trackComplaint'), desc: t('trackComplaintDesc'), screen: 'Track', color: '#7c3aed' },
@@ -66,10 +69,10 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   hero: {
-    backgroundColor: '#1d4ed8', padding: 32, alignItems: 'center',
+    backgroundColor: theme.primary, padding: 32, alignItems: 'center',
     borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
   },
   heroTitle: { fontSize: 28, fontWeight: 'bold', color: '#fff', marginTop: 12 },

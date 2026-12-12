@@ -253,10 +253,10 @@ export default function DataTable({
   const activeFilterCount = Object.values(columnFilters).filter(v => v && v.trim()).length;
 
   return (
-    <div className={`bg-white rounded-lg shadow ${className}`}>
+    <div className={`card overflow-hidden ${className}`}>
       {/* Toolbar */}
       {(enableSearch || enableExport || enableColumnFilters || enableColumnVisibility) && (
-        <div className="px-4 py-3 border-b border-gray-200 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+        <div className="px-4 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
           {enableSearch ? (
             <div className="relative flex-1 max-w-md w-full">
               <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -265,7 +265,9 @@ export default function DataTable({
                 placeholder="Search all columns..."
                 value={searchQuery}
                 onChange={(e) => handleSearch(e.target.value)}
-                className="w-full pl-10 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
+                className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm
+                           placeholder:text-slate-400 transition-all focus:bg-white focus:outline-none
+                           focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500"
               />
               {searchQuery && (
                 <button onClick={() => handleSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
@@ -280,7 +282,9 @@ export default function DataTable({
               <button
                 onClick={() => setShowColumnFilters(v => !v)}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm transition-colors ${
-                  showColumnFilters || activeFilterCount ? 'bg-primary-50 border-primary-300 text-primary-700' : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                  showColumnFilters || activeFilterCount
+                    ? 'bg-brand-50 border-brand-200 text-brand-700'
+                    : 'border-slate-200 text-ink-500 hover:bg-slate-50 hover:border-slate-300'
                 }`}
                 title="Column filters"
               >
@@ -296,18 +300,19 @@ export default function DataTable({
               <div className="relative">
                 <button
                   onClick={() => { setShowVisibilityMenu(v => !v); setShowExportMenu(false); }}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-600 hover:bg-gray-50"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-sm text-ink-500
+                             hover:bg-slate-50 hover:border-slate-300 transition-colors"
                   title="Show / hide columns"
                 >
                   <FiColumns size={15} />
                   <span className="hidden sm:inline">Columns</span>
                 </button>
                 {showVisibilityMenu && (
-                  <div className="absolute right-0 mt-1 w-52 bg-white border border-gray-200 rounded-lg shadow-lg z-30 py-1 max-h-72 overflow-y-auto">
+                  <div className="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-card-hover z-30 py-1 max-h-72 overflow-y-auto animate-scale-in origin-top-right">
                     {columns.map((col, idx) => {
                       const id = colId(col, idx);
                       return (
-                        <label key={id} className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 cursor-pointer">
+                        <label key={id} className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-brand-50/50 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={!hiddenCols.has(id)}
@@ -333,14 +338,14 @@ export default function DataTable({
                   <span className="hidden sm:inline">Export</span>
                 </button>
                 {showExportMenu && (
-                  <div className="absolute right-0 mt-1 w-44 bg-white border border-gray-200 rounded-lg shadow-lg z-30 py-1">
-                    <button onClick={() => { exportCSV(); setShowExportMenu(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2">
+                  <div className="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-card-hover z-30 py-1 animate-scale-in origin-top-right">
+                    <button onClick={() => { exportCSV(); setShowExportMenu(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-brand-50/50 flex items-center gap-2">
                       <FiDownload size={14} className="text-gray-400" /> CSV
                     </button>
-                    <button onClick={() => { exportExcel(); setShowExportMenu(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2">
+                    <button onClick={() => { exportExcel(); setShowExportMenu(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-brand-50/50 flex items-center gap-2">
                       <FiDownload size={14} className="text-green-600" /> Excel (.xlsx)
                     </button>
-                    <button onClick={() => { exportPrint(); setShowExportMenu(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2">
+                    <button onClick={() => { exportPrint(); setShowExportMenu(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-brand-50/50 flex items-center gap-2">
                       <FiPrinter size={14} className="text-gray-400" /> Print
                     </button>
                   </div>
@@ -353,14 +358,16 @@ export default function DataTable({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="min-w-full">
+          <thead>
             <tr>
               {visibleColumns.map((column, idx) => (
                 <th
                   key={colId(column, idx)}
-                  className={`px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap ${
-                    enableSorting && column.sortable !== false && (column.accessorKey || column.exportValue) ? 'cursor-pointer hover:bg-gray-100 select-none' : ''
+                  className={`px-4 py-3 text-left text-[11px] font-semibold text-ink-400 uppercase tracking-[0.06em]
+                              whitespace-nowrap bg-slate-50/70 border-b border-slate-100 ${
+                    enableSorting && column.sortable !== false && (column.accessorKey || column.exportValue)
+                      ? 'cursor-pointer hover:text-ink-900 select-none transition-colors' : ''
                   }`}
                   onClick={() => handleSort(column, columns.indexOf(column))}
                 >
@@ -372,7 +379,7 @@ export default function DataTable({
               ))}
             </tr>
             {showColumnFilters && !serverSide && (
-              <tr className="bg-gray-50 border-t">
+              <tr className="bg-slate-50/50 border-t border-slate-100">
                 {visibleColumns.map((column, idx) => {
                   const id = String(colId(column, columns.indexOf(column)));
                   const filterable = column.filterable !== false && (column.accessorKey || column.exportValue);
@@ -384,7 +391,7 @@ export default function DataTable({
                           value={columnFilters[id] || ''}
                           onChange={(e) => setColumnFilters(prev => ({ ...prev, [id]: e.target.value }))}
                           placeholder={`Filter ${column.header}...`}
-                          className="w-full min-w-[90px] px-2 py-1 text-xs font-normal normal-case border border-gray-300 rounded focus:ring-1 focus:ring-primary-500"
+                          className="w-full min-w-[90px] px-2 py-1 text-xs font-normal normal-case border border-slate-200 rounded-lg-lg focus:ring-2 focus:ring-brand-500/30"
                         />
                       ) : null}
                     </th>
@@ -393,7 +400,7 @@ export default function DataTable({
               </tr>
             )}
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-white divide-y divide-slate-100">
             {isLoading ? (
               <tr>
                 <td colSpan={visibleColumns.length} className="px-4 py-12 text-center">
@@ -419,7 +426,7 @@ export default function DataTable({
               </tr>
             ) : (
               pageRows.map((row, rowIdx) => (
-                <tr key={row._id || rowIdx} className="hover:bg-gray-50">
+                <tr key={row._id || rowIdx} className="group hover:bg-brand-50/40 transition-colors duration-150">
                   {visibleColumns.map((column, colIdx) => (
                     <td key={colIdx} className="px-4 py-3 text-sm text-gray-900">
                       {column.cell ? column.cell(row) : String(getRawValue(row, column) ?? '')}
@@ -440,7 +447,7 @@ export default function DataTable({
             <select
               value={pageSize}
               onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-              className="border border-gray-300 rounded px-2 py-1"
+              className="border border-slate-200 rounded-lg px-2 py-1"
             >
               {pageSizeOptions.map(size => (<option key={size} value={size}>{size}</option>))}
             </select>

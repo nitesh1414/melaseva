@@ -7,8 +7,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 export default function SurveyorDashboard({ navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,7 +50,7 @@ export default function SurveyorDashboard({ navigation }) {
         onPress={() => navigation.navigate('AssetInfo', { asset: item })}
       >
         <View style={styles.cardHeader}>
-          <Ionicons name="cube" size={24} color="#1d4ed8" />
+          <Ionicons name="cube" size={24} color={theme.primary} />
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <View style={[styles.badge, { backgroundColor: gisTagged ? '#dcfce7' : '#fef3c7' }]}>
               <Text style={[styles.badgeText, { color: gisTagged ? '#166534' : '#92400e' }]}>
@@ -80,7 +83,7 @@ export default function SurveyorDashboard({ navigation }) {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1d4ed8" />
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
@@ -110,7 +113,7 @@ export default function SurveyorDashboard({ navigation }) {
           <Ionicons name="qr-code" size={24} color="#fff" />
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: '#1d4ed8' }]}
+          style={[styles.fab, { backgroundColor: theme.primary }]}
           onPress={() => navigation.navigate('AddAsset')}
         >
           <Ionicons name="add" size={28} color="#fff" />
@@ -120,7 +123,7 @@ export default function SurveyorDashboard({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   list: { padding: 12 },

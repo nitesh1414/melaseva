@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import { getBrowserPosition } from '../../utils/geo';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 const FACILITY_ICONS = {
   TOILET: '🚻',
@@ -33,7 +34,35 @@ const FACILITY_COLORS = {
   OTHER: '#64748b',
 };
 
+// One glyph + colour per asset type so a pole is not mistaken for a toilet,
+// and an accuracy ring so a rough GPS fix is visibly rough on the map.
+const ASSET_TYPE_META = {
+  ELECTRICAL_POLE: { glyph: '⚡', color: '#f59e0b' },
+  STREET_LIGHT: { glyph: '💡', color: '#eab308' },
+  TRANSFORMER: { glyph: '🔌', color: '#dc2626' },
+  WATER_TANK: { glyph: '🚰', color: '#0891b2' },
+  WATER_PUMP: { glyph: '⛽', color: '#0ea5e9' },
+  TOILET: { glyph: '🚻', color: '#7c3aed' },
+  WASHROOM: { glyph: '🚿', color: '#8b5cf6' },
+  SIGN_BOARD: { glyph: '🪧', color: '#65a30d' },
+  GATE: { glyph: '🚪', color: '#78716c' },
+  TOWER: { glyph: '📡', color: '#475569' },
+};
+const assetMeta = (type) => ASSET_TYPE_META[type] || { glyph: '📍', color: '#003799' };
+
+/** Metres the pin should sit at, plus a readable band for the callout. */
+function accuracyLabel(m) {
+  if (m == null || Number.isNaN(Number(m))) return 'accuracy unknown';
+  const n = Number(m);
+  if (n <= 8) return `±${Math.round(n)} m · precise`;
+  if (n <= 25) return `±${Math.round(n)} m · good`;
+  if (n <= 60) return `±${Math.round(n)} m · fair`;
+  return `±${Math.round(n)} m · rough`;
+}
+
 export default function SmartMapScreen({ navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   const [location, setLocation] = useState(null);
   const [facilities, setFacilities] = useState([]);
@@ -134,7 +163,7 @@ export default function SmartMapScreen({ navigation }) {
   if (loading && !mapRegion) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1d4ed8" />
+        <ActivityIndicator size="large" color={theme.primary} />
         <Text style={styles.loadingText}>{t('loadingMap')}</Text>
       </View>
     );
@@ -161,12 +190,39 @@ export default function SmartMapScreen({ navigation }) {
                 description={[
                   pin.assetId,
                   pin.qrCode,
-                  pin.department,
+                  accuracyLabel(pin.gpsAccuracy),
                   pin.address,
                 ].filter(Boolean).join(' · ')}
+                /* Tighter tappable area — pins are small and dense on a mela map */
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                tracksViewChanges={false}
               >
-                <View style={styles.assetMarker}>
-                  <Ionicons name={pin.kind === 'QR_ONLY' ? 'qr-code' : 'cube'} size={14} color="#fff" />
+                <View style={styles.assetPinWrap}>
+                  {/* Halo sized to the reported GPS accuracy */}
+                  {pin.gpsAccuracy != null && (
+                    <View
+                      style={[
+                        styles.assetAccuracyRing,
+                        {
+                          borderColor: `${assetMeta(pin.assetType).color}55`,
+                          backgroundColor: `${assetMeta(pin.assetType).color}14`,
+                          width: 30 + Math.min(Number(pin.gpsAccuracy) * 0.7, 34),
+                          height: 30 + Math.min(Number(pin.gpsAccuracy) * 0.7, 34),
+                        },
+                      ]}
+                    />
+                  )}
+                  <View
+                    style={[
+                      styles.assetMarker,
+                      { backgroundColor: assetMeta(pin.assetType).color },
+                      pin.kind === 'QR_ONLY' && styles.assetMarkerQrOnly,
+                    ]}
+                  >
+                    <Text style={styles.assetMarkerGlyph}>
+                      {pin.kind === 'QR_ONLY' ? '🪧' : assetMeta(pin.assetType).glyph}
+                    </Text>
+                  </View>
                 </View>
               </Marker>
             );
@@ -211,7 +267,7 @@ export default function SmartMapScreen({ navigation }) {
       {/* Coverage hint */}
       {assetCounts && (
         <View style={styles.coverageBar}>
-          <Ionicons name="locate" size={12} color="#1d4ed8" />
+          <Ionicons name="locate" size={12} color={theme.primary} />
           <Text style={styles.coverageText}>
             {assetCounts.taggedAssets} of {assetCounts.totalAssets} assets GIS-tagged
             {assetCounts.taggableQrCodes > 0 ? ` · ${assetCounts.taggableQrCodes} pole QR` : ''}
@@ -252,13 +308,18 @@ export default function SmartMapScreen({ navigation }) {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8fafc' },
   map: { flex: 1 },
   loadingText: { marginTop: 12, color: '#64748b', fontSize: 14 },
+  assetPinWrap: { alignItems: 'center', justifyContent: 'center' },
+  assetAccuracyRing: {
+    position: 'absolute', borderRadius: 999, borderWidth: 1, borderStyle: 'dashed',
+  },
+  assetMarkerGlyph: { fontSize: 13, lineHeight: 16 },
   assetMarker: {
-    width: 28, height: 28, borderRadius: 14, backgroundColor: '#1d4ed8',
+    width: 28, height: 28, borderRadius: 14, backgroundColor: theme.primary,
     justifyContent: 'center', alignItems: 'center',
     borderWidth: 2, borderColor: '#fff',
   },
@@ -270,7 +331,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12, shadowRadius: 4, elevation: 3,
   },
   layerBtn: { flex: 1, paddingVertical: 8, borderRadius: 18, alignItems: 'center' },
-  layerBtnActive: { backgroundColor: '#1d4ed8' },
+  layerBtnActive: { backgroundColor: theme.primary },
   layerText: { fontSize: 12, fontWeight: '600', color: '#475569' },
   layerTextActive: { color: '#fff' },
   coverageBar: {
@@ -279,7 +340,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(239,246,255,0.95)', borderRadius: 12,
     paddingHorizontal: 12, paddingVertical: 6,
   },
-  coverageText: { fontSize: 11, color: '#1d4ed8', fontWeight: '600' },
+  coverageText: { fontSize: 11, color: theme.primary, fontWeight: '600' },
   filterContainer: {
     position: 'absolute', top: 12, left: 0, right: 0,
   },
@@ -289,7 +350,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0',
     marginRight: 8,
   },
-  filterChipActive: { backgroundColor: '#1d4ed8', borderColor: '#1d4ed8' },
+  filterChipActive: { backgroundColor: theme.primary, borderColor: theme.primary },
   filterText: { fontSize: 13, color: '#64748b', fontWeight: '500' },
   filterTextActive: { color: '#fff' },
   countBadge: {

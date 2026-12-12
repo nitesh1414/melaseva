@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../theme';
 
 /**
  * Camera-only evidence capture with a baked-in GIS stamp.
@@ -25,6 +26,8 @@ import { Ionicons } from '@expo/vector-icons';
 export default function CameraCapture({
   visible, onClose, onCapture, getStampData, maxPhotos = 3, photoCount = 0,
 }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -138,7 +141,7 @@ export default function CameraCapture({
             </View>
             <View style={styles.previewActions}>
               <TouchableOpacity style={[styles.action, styles.retake]} onPress={retake}>
-                <Ionicons name="refresh" size={20} color="#1d4ed8" />
+                <Ionicons name="refresh" size={20} color={theme.primary} />
                 <Text style={styles.retakeText}>Retake</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.action, styles.use]} onPress={accept}>
@@ -170,7 +173,7 @@ export default function CameraCapture({
             <View style={styles.shutterBar}>
               <View style={{ width: 44 }} />
               <TouchableOpacity style={styles.shutter} onPress={shutter} disabled={busy}>
-                {busy ? <ActivityIndicator color="#1d4ed8" /> : <View style={styles.shutterInner} />}
+                {busy ? <ActivityIndicator color={theme.primary} /> : <View style={styles.shutterInner} />}
               </TouchableOpacity>
               <View style={{ width: 44 }} />
             </View>
@@ -184,7 +187,7 @@ export default function CameraCapture({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f172a' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -196,7 +199,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28 },
   permTitle: { color: '#fff', fontSize: 18, fontWeight: 'bold', marginTop: 14 },
   permText: { color: '#94a3b8', fontSize: 13, textAlign: 'center', marginTop: 8, lineHeight: 20 },
-  permBtn: { backgroundColor: '#1d4ed8', paddingHorizontal: 26, paddingVertical: 12, borderRadius: 8, marginTop: 20 },
+  permBtn: { backgroundColor: theme.primary, paddingHorizontal: 26, paddingVertical: 12, borderRadius: 8, marginTop: 20 },
   permBtnText: { color: '#fff', fontWeight: 'bold' },
   previewWrap: { flex: 1, position: 'relative' },
   preview: { width: '100%', aspectRatio: 3 / 4 },
@@ -223,7 +226,7 @@ const styles = StyleSheet.create({
   previewActions: { flexDirection: 'row', gap: 12, padding: 16 },
   action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 10 },
   retake: { backgroundColor: '#fff' },
-  retakeText: { color: '#1d4ed8', fontWeight: 'bold' },
+  retakeText: { color: theme.primary, fontWeight: 'bold' },
   use: { backgroundColor: '#16a34a' },
   useText: { color: '#fff', fontWeight: 'bold' },
   shutterBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18 },

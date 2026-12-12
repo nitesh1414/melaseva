@@ -11,6 +11,7 @@ import { useLanguage } from '../../i18n';
 import {
   DEFAULT_COMPLAINT_RADIUS_M, haversineMeters, pointFromGeoJSON, getBrowserPosition,
 } from '../../utils/geo';
+import { useTheme } from '../../theme';
 
 // Last-resort fallback when the master list cannot be fetched (offline).
 // The authoritative list comes from /masters/public/complaint-categories.
@@ -29,6 +30,8 @@ const FALLBACK_CATEGORIES = [
  * backend re-validates this on submit — the live distance card here is UX.
  */
 export default function RegisterComplaintScreen({ route, navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   const params = route?.params || {};
   const { assetId, qrCode, asset: assetParam, qrLocation, qrData } = params;
@@ -314,7 +317,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
       {linkedAssetId && assetInfo && (
         <View style={styles.assetBanner}>
           <View style={styles.assetBannerHeader}>
-            <Ionicons name="qr-code" size={18} color="#1d4ed8" />
+            <Ionicons name="qr-code" size={18} color={theme.primary} />
             <Text style={styles.assetBannerTitle}>{t('qrAssetInfo')}</Text>
           </View>
           <Text style={styles.assetBannerName}>{assetInfo.name || assetInfo.assetType?.replace(/_/g, ' ')}</Text>
@@ -409,10 +412,10 @@ export default function RegisterComplaintScreen({ route, navigation }) {
         ) : null}
         <TouchableOpacity style={styles.locationBtn} onPress={getCurrentLocation} disabled={fetchingLocation}>
           {fetchingLocation ? (
-            <ActivityIndicator color="#1d4ed8" />
+            <ActivityIndicator color={theme.primary} />
           ) : (
             <>
-              <Ionicons name="navigate" size={18} color="#1d4ed8" />
+              <Ionicons name="navigate" size={18} color={theme.primary} />
               <Text style={styles.locationBtnText}>{deviceLocation ? t('updateLocation') : t('getCurrentLocation')}</Text>
             </>
           )}
@@ -422,7 +425,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
       <View style={styles.section}>
         <Text style={styles.label}>{t('photosOptional')}</Text>
         <TouchableOpacity style={styles.photoBtn} onPress={pickImage}>
-          <Ionicons name="images" size={20} color="#1d4ed8" />
+          <Ionicons name="images" size={20} color={theme.primary} />
           <Text style={styles.photoBtnText}>{t('attachPhotos')} ({images.length}/3)</Text>
         </TouchableOpacity>
       </View>
@@ -443,7 +446,7 @@ export default function RegisterComplaintScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc', padding: 12 },
   section: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12 },
   label: { fontSize: 14, fontWeight: '600', color: '#475569', marginBottom: 8 },
@@ -452,15 +455,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
     borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc',
   },
-  catChipActive: { backgroundColor: '#1d4ed8', borderColor: '#1d4ed8' },
+  catChipActive: { backgroundColor: theme.primary, borderColor: theme.primary },
   catText: { fontSize: 12, color: '#64748b' },
   catTextActive: { color: '#fff', fontWeight: '600' },
   assetBanner: {
-    backgroundColor: '#eff6ff', borderRadius: 12, padding: 14, marginBottom: 12,
+    backgroundColor: theme.soft, borderRadius: 12, padding: 14, marginBottom: 12,
     borderWidth: 1, borderColor: '#bfdbfe',
   },
   assetBannerHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  assetBannerTitle: { fontSize: 13, fontWeight: '700', color: '#1d4ed8' },
+  assetBannerTitle: { fontSize: 13, fontWeight: '700', color: theme.primary },
   assetBannerName: { fontSize: 15, fontWeight: '600', color: '#1e293b' },
   assetBannerMeta: { fontSize: 12, color: '#475569', marginTop: 2 },
   assetBannerCoords: { fontSize: 11, color: '#64748b', marginTop: 4, fontVariant: ['tabular-nums'] },
@@ -487,17 +490,17 @@ const styles = StyleSheet.create({
   locationBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingVertical: 12, borderRadius: 8,
-    borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#eff6ff',
+    borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: theme.soft,
   },
-  locationBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  locationBtnText: { fontSize: 14, color: theme.primary, fontWeight: '600' },
   photoBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingVertical: 12, borderRadius: 8,
     borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc',
   },
-  photoBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  photoBtnText: { fontSize: 14, color: theme.primary, fontWeight: '600' },
   submitBtn: {
-    backgroundColor: '#1d4ed8', borderRadius: 12, paddingVertical: 16,
+    backgroundColor: theme.primary, borderRadius: 12, paddingVertical: 16,
     alignItems: 'center', marginTop: 8,
   },
   submitBtnText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },

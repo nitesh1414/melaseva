@@ -6,6 +6,7 @@ import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { FiEye, FiUserPlus, FiCheck, FiX } from 'react-icons/fi';
 import DataTable from '../../components/DataTable';
+import { statusLabel, statusBadge } from '../../utils/complaintMeta';
 
 export default function ComplaintList() {
   const user = useAuthStore((state) => state.user);
@@ -102,21 +103,11 @@ export default function ComplaintList() {
     {
       header: 'Status',
       accessorKey: 'status',
-      cell: (row) => {
-        const statusColors = {
-          NEW: 'bg-blue-100 text-blue-800',
-          ASSIGNED: 'bg-yellow-100 text-yellow-800',
-          IN_PROGRESS: 'bg-orange-100 text-orange-800',
-          RESOLVED: 'bg-green-100 text-green-800',
-          CLOSED: 'bg-gray-100 text-gray-800',
-          ESCALATED: 'bg-red-100 text-red-800',
-        };
-        return (
-          <span className={`px-2 py-1 text-xs rounded-full font-medium ${statusColors[row.status] || 'bg-gray-100 text-gray-800'}`}>
-            {row.status}
-          </span>
-        );
-      },
+      cell: (row) => (
+        <span className={statusBadge(row.status)}>
+          {statusLabel(row.status)}
+        </span>
+      ),
     },
     {
       header: 'Priority',

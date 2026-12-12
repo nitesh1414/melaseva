@@ -1,5 +1,5 @@
 import { GoogleMap, Marker, InfoWindow, useJsApiLoader, OverlayView } from '@react-google-maps/api';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { FiMapPin, FiExternalLink } from 'react-icons/fi';
 
 const GOOGLE_MAPS_LIBRARIES = ['places'];
@@ -20,10 +20,21 @@ const defaultContainerStyle = { width: '100%', height: '100%' };
 export default function GoogleMapView({ markers = [], center, zoom = 15, height = '300px', className = '', onClickMarker }) {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
-  const { isLoaded } = useJsApiLoader({
+  const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: apiKey,
     libraries: GOOGLE_MAPS_LIBRARIES,
   });
+
+  // If the Maps script never arrives (offline, blocked, bad key) the spinner
+  // would spin forever and the page would look empty. After a grace period we
+  // show the coordinate fallback instead, which stays useful.
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (isLoaded || loadError) return undefined;
+    const t = setTimeout(() => setTimedOut(true), 7000);
+    return () => clearTimeout(t);
+  }, [isLoaded, loadError]);
+  const mapUnavailable = !isLoaded && (loadError || timedOut);
 
   const mapCenter = useMemo(() => {
     if (center) return center;
@@ -61,9 +72,39 @@ export default function GoogleMapView({ markers = [], center, zoom = 15, height 
     );
   }
 
+  if (mapUnavailable) {
+    return (
+      <div
+        className={`bg-slate-50 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 ${className}`}
+        style={{ height }}
+      >
+        <FiMapPin size={26} className="text-slate-300 mb-2" />
+        <p className="text-xs text-slate-500 text-center px-4 max-w-sm">
+          The Google Maps script could not be loaded. Every point is still listed below with exact coordinates.
+        </p>
+        {markers.length > 0 && (
+          <div className="mt-3 max-h-40 overflow-y-auto w-full px-4 space-y-1">
+            {markers.slice(0, 25).map((m, i) => (
+              <a
+                key={i}
+                href={`https://www.google.com/maps?q=${m.lat},${m.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-[11px] text-brand-600 hover:underline font-mono truncate"
+              >
+                📍 {Number(m.lat).toFixed(6)}, {Number(m.lng).toFixed(6)}
+                {m.title || m.label ? ` — ${m.title || m.label}` : ''}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (!isLoaded) {
-    return <div className={`bg-gray-100 flex items-center justify-center rounded-lg ${className}`} style={{ height }}>
-      <div className="animate-spin h-6 w-6 border-2 border-blue-500 rounded-full border-t-transparent" />
+    return <div className={`bg-slate-50 flex items-center justify-center rounded-xl ${className}`} style={{ height }}>
+      <div className="w-6 h-6 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
     </div>;
   }
 

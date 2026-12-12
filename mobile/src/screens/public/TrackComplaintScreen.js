@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 const statusColors = {
   NEW: '#3b82f6', RECEIVED: '#8b5cf6', VERIFICATION: '#06b6d4',
@@ -16,6 +17,8 @@ const statusColors = {
 const statusSteps = ['NEW', 'RECEIVED', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 
 export default function TrackComplaintScreen() {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   const [trackingId, setTrackingId] = useState('');
   const [complaint, setComplaint] = useState(null);
@@ -153,7 +156,7 @@ export default function TrackComplaintScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc', padding: 12 },
   searchSection: { backgroundColor: '#fff', borderRadius: 12, padding: 20, marginBottom: 12 },
   searchTitle: { fontSize: 20, fontWeight: 'bold', color: '#1e293b', marginBottom: 4 },
@@ -166,7 +169,7 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: 8 },
   searchInput: { flex: 1, paddingVertical: 14, fontSize: 16, color: '#1e293b' },
   trackBtn: {
-    backgroundColor: '#1d4ed8', borderRadius: 10, paddingVertical: 14,
+    backgroundColor: theme.primary, borderRadius: 10, paddingVertical: 14,
     alignItems: 'center', marginTop: 12,
   },
   trackBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
@@ -182,7 +185,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginBottom: 12,
   },
-  resultId: { fontSize: 18, fontWeight: 'bold', color: '#1d4ed8' },
+  resultId: { fontSize: 18, fontWeight: 'bold', color: theme.primary },
   statusBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   statusText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
   infoCard: {
@@ -203,11 +206,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   progressDotActive: { backgroundColor: '#22c55e', borderColor: '#22c55e' },
-  progressDotCurrent: { borderWidth: 3, borderColor: '#1d4ed8', backgroundColor: '#1d4ed8' },
+  progressDotCurrent: { borderWidth: 3, borderColor: theme.primary, backgroundColor: theme.primary },
   progressContent: { marginLeft: 12, flex: 1, paddingBottom: 20 },
   progressLabel: { fontSize: 14, color: '#94a3b8' },
   progressLabelActive: { color: '#1e293b', fontWeight: '600' },
-  progressCurrent: { fontSize: 12, color: '#1d4ed8', fontWeight: '600', marginTop: 2 },
+  progressCurrent: { fontSize: 12, color: theme.primary, fontWeight: '600', marginTop: 2 },
   progressLine: {
     position: 'absolute', left: 7, top: 20, width: 2, height: 32,
     backgroundColor: '#e2e8f0',

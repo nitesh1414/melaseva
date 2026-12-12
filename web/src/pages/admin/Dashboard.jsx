@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { io } from 'socket.io-client';
 import {
   FiAlertCircle, FiCheckCircle, FiClock,
-  FiUsers, FiActivity, FiBarChart2,
+  FiUsers, FiActivity, FiBarChart2, FiArrowRight,
 } from 'react-icons/fi';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import PageHeader from '../../components/ui/PageHeader';
 import StatCard from '../../components/ui/StatCard';
+import { statusBadge, statusLabel, categoryMeta, timeAgo } from '../../utils/complaintMeta';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || '';
 
@@ -63,6 +64,10 @@ export default function Dashboard() {
       .then((res) => res.data.data || []),
     enabled: !!eventId,
   });
+
+  // Newest five for the activity card. The list query already asks the API to
+  // sort by -createdAt, so the head of the array is the latest activity.
+  const latestFive = recentComplaints.slice(0, 5);
 
   // Socket for real-time updates
   useEffect(() => {
@@ -160,7 +165,7 @@ export default function Dashboard() {
             </div>
           ))}
         </div>
-        <div className="grid lg:grid-cols-3 gap-5">
+        <div className="grid lg:grid-cols-3 gap-5 items-start">
           <div className="lg:col-span-2 card card-pad h-80 skeleton" />
           <div className="card card-pad h-80 skeleton" />
         </div>
@@ -211,9 +216,11 @@ export default function Dashboard() {
       </div>
 
       {/* ── Main grid: chart + right rail ───────────────────────── */}
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="grid lg:grid-cols-3 gap-5 items-start">
         {/* Trend */}
-        <section className="lg:col-span-2 card card-pad animate-fade-up" style={{ animationDelay: '80ms' }}>
+        <div className="lg:col-span-2 space-y-5 min-w-0">
+        {/* Left column: trend + activity */}
+        <section className="card card-pad animate-fade-up" style={{ animationDelay: '80ms' }}>
           <div className="flex items-start justify-between mb-5">
             <div>
               <h2 className="panel-title">Complaint trend</h2>
@@ -264,7 +271,78 @@ export default function Dashboard() {
               <span className="w-2 h-2 rounded-full bg-brand-600" /> Live
             </span>
           </div>
+
+          {/* Compact status strip — fills the panel and answers "where is
+              everything right now" without a second trip to the donut. */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+            {[
+              ['New', stats.new || 0, '#38bdf8'],
+              ['Assigned', stats.assigned || 0, '#f59e0b'],
+              ['In progress', stats.inProgress || 0, '#f97316'],
+              ['Resolved', stats.resolved || 0, '#10b981'],
+            ].map(([label, value, color]) => (
+              <div key={label} className="rounded-xl bg-slate-50/80 px-3 py-2.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
+                  <span className="text-[10px] font-medium text-ink-400 uppercase tracking-wide truncate">{label}</span>
+                </div>
+                <p className="text-lg font-bold text-ink-900 tabular-nums mt-0.5">{value}</p>
+              </div>
+            ))}
+          </div>
         </section>
+
+        {/* Latest activity — keeps the left column the same height as the rail
+            and gives the dashboard a live-working feel. */}
+        <section className="card animate-fade-up overflow-hidden" style={{ animationDelay: '120ms' }}>
+          <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
+            <div>
+              <h2 className="panel-title">Latest activity</h2>
+              <p className="panel-sub">Newest complaints coming in</p>
+            </div>
+            <Link
+              to="/complaints"
+              className="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1 transition-colors"
+            >
+              View all <FiArrowRight size={13} />
+            </Link>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {latestFive.length === 0 && (
+              <p className="px-5 py-8 text-center text-xs text-ink-400">Nothing has come in yet.</p>
+            )}
+            {latestFive.map((c) => {
+              const meta = categoryMeta(c.category);
+              return (
+                <Link
+                  key={c._id}
+                  to={`/complaints/${c._id}`}
+                  className="flex items-center gap-3 px-5 py-3 hover:bg-brand-50/40 transition-colors group"
+                >
+                  <span
+                    className="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0"
+                    style={{ background: `${meta.color}14`, color: meta.color }}
+                  >
+                    <meta.icon size={16} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold text-ink-900 truncate group-hover:text-brand-700 transition-colors">
+                      {c.complaintNumber || meta.label}
+                    </p>
+                    <p className="text-[11px] text-ink-400 truncate">
+                      {meta.label} · {c.department?.name || 'Unassigned'} · {c.location?.address || 'No address'}
+                    </p>
+                  </div>
+                  <span className={`badge ${statusBadge(c.status)} flex-shrink-0`}>{statusLabel(c.status)}</span>
+                  <span className="text-[11px] text-ink-400 flex-shrink-0 hidden sm:block tabular-nums">
+                    {timeAgo(c.createdAt)}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+        </div>
 
         {/* Right rail */}
         <div className="space-y-5">
@@ -371,6 +449,7 @@ export default function Dashboard() {
           </section>
         </div>
       </div>
+
 
       {/* ── Departments ─────────────────────────────────────────── */}
       <section className="card card-pad animate-fade-up" style={{ animationDelay: '240ms' }}>

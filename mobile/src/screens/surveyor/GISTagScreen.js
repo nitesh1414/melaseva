@@ -9,6 +9,7 @@ import api from '../../services/api';
 import { getBrowserPosition } from '../../utils/geo';
 import { useLanguage, openGoogleTranslate } from '../../i18n';
 import LanguageSelector from '../../components/LanguageSelector';
+import { useTheme } from '../../theme';
 
 /**
  * GIS tagging flow:
@@ -18,6 +19,8 @@ import LanguageSelector from '../../components/LanguageSelector';
  * Accepts route params: { assetId } | { code } | { qrData: { id, code, assetId } }
  */
 export default function GISTagScreen({ route, navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t, language } = useLanguage();
   const params = route.params || {};
   const [asset, setAsset] = useState(null);
@@ -165,7 +168,7 @@ export default function GISTagScreen({ route, navigation }) {
   };
 
   if (loading) {
-    return <View style={styles.center}><ActivityIndicator size="large" color="#1d4ed8" /></View>;
+    return <View style={styles.center}><ActivityIndicator size="large" color={theme.primary} /></View>;
   }
 
   if (loadError || (!asset && !qrInfo)) {
@@ -192,7 +195,7 @@ export default function GISTagScreen({ route, navigation }) {
         <View style={styles.assetCard}>
           <View style={styles.assetHeader}>
             <View style={styles.assetIcon}>
-              <Ionicons name="qr-code" size={26} color="#1d4ed8" />
+              <Ionicons name="qr-code" size={26} color={theme.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.assetName}>Pole #{qrInfo.poleNumber || '—'}</Text>
@@ -213,7 +216,7 @@ export default function GISTagScreen({ route, navigation }) {
       <View style={styles.assetCard}>
         <View style={styles.assetHeader}>
           <View style={styles.assetIcon}>
-            <Ionicons name="cube" size={26} color="#1d4ed8" />
+            <Ionicons name="cube" size={26} color={theme.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.assetName}>{asset.name || asset.assetType?.replace(/_/g, ' ')}</Text>
@@ -238,7 +241,7 @@ export default function GISTagScreen({ route, navigation }) {
           )}
           style={styles.translateLink}
         >
-          <Ionicons name="language" size={14} color="#1d4ed8" />
+          <Ionicons name="language" size={14} color={theme.primary} />
           <Text style={styles.translateLinkText}>{t('translateWithGoogle')}</Text>
         </TouchableOpacity>
       </View>
@@ -259,16 +262,16 @@ export default function GISTagScreen({ route, navigation }) {
               )}
             </View>
             <TouchableOpacity onPress={() => Linking.openURL(`https://maps.google.com/maps?q=${coords.latitude},${coords.longitude}`)}>
-              <Ionicons name="map-outline" size={22} color="#1d4ed8" />
+              <Ionicons name="map-outline" size={22} color={theme.primary} />
             </TouchableOpacity>
           </View>
         ) : (
           <Text style={styles.hint}>{t('noLocation')}</Text>
         )}
         <TouchableOpacity style={styles.gpsBtn} onPress={captureGPS} disabled={capturing}>
-          {capturing ? <ActivityIndicator color="#1d4ed8" /> : (
+          {capturing ? <ActivityIndicator color={theme.primary} /> : (
             <>
-              <Ionicons name="navigate" size={18} color="#1d4ed8" />
+              <Ionicons name="navigate" size={18} color={theme.primary} />
               <Text style={styles.gpsBtnText}>{coords ? t('updateLocation') : t('captureLocation')}</Text>
             </>
           )}
@@ -303,23 +306,23 @@ export default function GISTagScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc', padding: 12 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#f8fafc' },
   errorText: { fontSize: 15, color: '#64748b', marginTop: 12, textAlign: 'center' },
-  retryBtn: { backgroundColor: '#1d4ed8', paddingHorizontal: 28, paddingVertical: 10, borderRadius: 8, marginTop: 12 },
+  retryBtn: { backgroundColor: theme.primary, paddingHorizontal: 28, paddingVertical: 10, borderRadius: 8, marginTop: 12 },
   retryText: { color: '#fff', fontWeight: '600' },
   assetCard: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#e2e8f0' },
   assetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  assetIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#eff6ff', justifyContent: 'center', alignItems: 'center' },
+  assetIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.soft, justifyContent: 'center', alignItems: 'center' },
   assetName: { fontSize: 16, fontWeight: 'bold', color: '#1e293b' },
-  assetId: { fontSize: 12, fontFamily: 'monospace', color: '#1d4ed8', marginTop: 2 },
+  assetId: { fontSize: 12, fontFamily: 'monospace', color: theme.primary, marginTop: 2 },
   assetMeta: { fontSize: 12, color: '#64748b', marginTop: 2 },
   tagBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
   tagBadgeText: { fontSize: 10, fontWeight: 'bold' },
   assetDesc: { fontSize: 13, color: '#64748b', marginTop: 10 },
   translateLink: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
-  translateLinkText: { fontSize: 12, color: '#1d4ed8', fontWeight: '600' },
+  translateLinkText: { fontSize: 12, color: theme.primary, fontWeight: '600' },
   section: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12 },
   stepTitle: { fontSize: 14, fontWeight: 'bold', color: '#475569', marginBottom: 10 },
   gpsBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#f0fdf4', padding: 12, borderRadius: 8, marginBottom: 10 },
@@ -328,9 +331,9 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, color: '#94a3b8', marginBottom: 10 },
   gpsBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingVertical: 12, borderRadius: 8, borderWidth: 1, borderColor: '#bfdbfe', backgroundColor: '#eff6ff',
+    paddingVertical: 12, borderRadius: 8, borderWidth: 1, borderColor: '#bfdbfe', backgroundColor: theme.soft,
   },
-  gpsBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  gpsBtnText: { fontSize: 14, color: theme.primary, fontWeight: '600' },
   input: {
     backgroundColor: '#f8fafc', borderRadius: 8, borderWidth: 1,
     borderColor: '#e2e8f0', padding: 12, fontSize: 14, color: '#1e293b',

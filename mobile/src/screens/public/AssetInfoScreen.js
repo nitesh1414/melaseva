@@ -8,6 +8,7 @@ import * as SecureStore from 'expo-secure-store';
 import api from '../../services/api';
 import { useLanguage, openGoogleTranslate } from '../../i18n';
 import LanguageSelector from '../../components/LanguageSelector';
+import { useTheme } from '../../theme';
 
 const STAFF_ROLES = [
   'SUPER_ADMIN', 'EVENT_ADMIN', 'CONTROL_ROOM_OPERATOR', 'DEPARTMENT_ADMIN',
@@ -16,6 +17,7 @@ const STAFF_ROLES = [
 
 export default function AssetInfoScreen({ route, navigation }) {
   const { t, language } = useLanguage();
+  const { theme } = useTheme();
   const { asset } = route.params || {};
   const [assetData, setAssetData] = useState(asset?.assetId ? asset : null);
   const [loading, setLoading] = useState(true);
@@ -100,7 +102,7 @@ export default function AssetInfoScreen({ route, navigation }) {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1d4ed8" />
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
@@ -126,8 +128,8 @@ export default function AssetInfoScreen({ route, navigation }) {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <Ionicons name="cube" size={40} color="#1d4ed8" />
+        <View style={[styles.iconBox, { backgroundColor: theme.soft }]}>
+          <Ionicons name="cube" size={40} color={theme.primary} />
         </View>
         <Text style={styles.assetName}>{assetData.name || assetData.assetType?.replace(/_/g, ' ')}</Text>
         <Text style={styles.assetType}>{assetData.assetType?.replace(/_/g, ' ')}</Text>
@@ -141,14 +143,14 @@ export default function AssetInfoScreen({ route, navigation }) {
           <Text style={styles.sectionTitle}>{t('description')}</Text>
           <Text style={styles.sectionText}>{assetData.description}</Text>
           <TouchableOpacity
-            style={styles.translateLink}
+            style={[styles.translateLink, { backgroundColor: theme.soft }]}
             onPress={() => openGoogleTranslate(
               `${assetData.name || ''}\n${assetData.description || ''}\n${assetData.address?.text || ''}`,
               language === 'en' ? 'hi' : language
             )}
           >
-            <Ionicons name="language" size={15} color="#1d4ed8" />
-            <Text style={styles.translateLinkText}>{t('translateWithGoogle')}</Text>
+            <Ionicons name="language" size={15} color={theme.primary} />
+            <Text style={[styles.translateLinkText, { color: theme.primary }]}>{t('translateWithGoogle')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -218,16 +220,16 @@ export default function AssetInfoScreen({ route, navigation }) {
         ) : null}
         {assetData.location?.coordinates?.length === 2 ? (
           <>
-            <TouchableOpacity style={styles.mapBtn} onPress={openMap}>
-              <Ionicons name="navigate" size={18} color="#1d4ed8" />
-              <Text style={styles.mapBtnText}>{t('openInGoogleMaps')}</Text>
+            <TouchableOpacity style={[styles.mapBtn, { backgroundColor: theme.soft }]} onPress={openMap}>
+              <Ionicons name="navigate" size={18} color={theme.primary} />
+              <Text style={[styles.mapBtnText, { color: theme.primary }]}>{t('openInGoogleMaps')}</Text>
             </TouchableOpacity>
             <Text style={styles.coords}>
               {assetData.location.coordinates[1]?.toFixed(6)}, {assetData.location.coordinates[0]?.toFixed(6)}
             </Text>
-            <View style={styles.radiusHint}>
-              <Ionicons name="radio" size={15} color="#1d4ed8" />
-              <Text style={styles.radiusHintText}>
+            <View style={[styles.radiusHint, { backgroundColor: theme.soft }]}>
+              <Ionicons name="radio" size={15} color={theme.primary} />
+              <Text style={[styles.radiusHintText, { color: theme.primary }]}>
                 {t('complaintRadiusHint')}: {scanMeta?.radius || 50} m
               </Text>
             </View>
@@ -276,7 +278,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#f1f5f9',
   },
   iconBox: {
-    width: 72, height: 72, borderRadius: 36, backgroundColor: '#eff6ff',
+    width: 72, height: 72, borderRadius: 24,
     justifyContent: 'center', alignItems: 'center', marginBottom: 12,
   },
   assetName: { fontSize: 20, fontWeight: 'bold', color: '#1e293b', marginBottom: 4, textAlign: 'center' },
@@ -287,21 +289,21 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#475569', marginBottom: 12 },
   sectionText: { fontSize: 14, color: '#64748b', lineHeight: 22 },
   translateLink: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
-  translateLinkText: { fontSize: 12, color: '#1d4ed8', fontWeight: '600' },
+  translateLinkText: { fontSize: 12, fontWeight: '600' },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   detailLabel: { fontSize: 14, color: '#64748b', width: 95 },
   detailValue: { fontSize: 14, color: '#1e293b', flex: 1 },
   mapBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#eff6ff', padding: 12, borderRadius: 8, marginTop: 8,
+    padding: 12, borderRadius: 12, marginTop: 8,
   },
-  mapBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  mapBtnText: { fontSize: 14, fontWeight: '600' },
   coords: { fontSize: 12, color: '#94a3b8', marginTop: 8 },
   radiusHint: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#eff6ff', borderRadius: 8, padding: 10, marginTop: 10,
+    borderRadius: 12, padding: 10, marginTop: 10,
   },
-  radiusHintText: { fontSize: 12, color: '#1d4ed8', flex: 1, lineHeight: 17 },
+  radiusHintText: { fontSize: 12, flex: 1, lineHeight: 17 },
   actions: { padding: 16 },
   actionBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

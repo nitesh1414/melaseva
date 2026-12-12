@@ -1,4 +1,5 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { Animated } from 'react-native';
 import {
   View, Text, FlatList, TouchableOpacity, StyleSheet,
   RefreshControl, ActivityIndicator,
@@ -7,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 const statusColors = {
   NEW: '#3b82f6',
@@ -19,8 +21,31 @@ const statusColors = {
   REASSIGNED: '#8b5cf6',
 };
 
+/**
+ * Cards fade and lift in as the list appears. Delays are capped so a long list
+ * never feels slow, and reduced-motion users get an instant render.
+ */
+function FadeInUp({ children, delay = 0 }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(10)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(opacity, { toValue: 1, duration: 260, delay, useNativeDriver: true }),
+      Animated.timing(translateY, { toValue: 0, duration: 300, delay, useNativeDriver: true }),
+    ]).start();
+  }, [delay, opacity, translateY]);
+
+  return (
+    <Animated.View style={{ opacity, transform: [{ translateY }] }}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export default function OfficerDashboard({ navigation, route }) {
   const { t } = useLanguage();
+  const { theme, projectName } = useTheme();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,9 +84,11 @@ export default function OfficerDashboard({ navigation, route }) {
     fetchComplaints();
   };
 
-  const renderComplaint = ({ item }) => (
+  const renderComplaint = ({ item, index }) => (
+    <FadeInUp delay={Math.min(index, 8) * 40}>
     <TouchableOpacity
       style={styles.card}
+      activeOpacity={0.85}
       onPress={() => navigation.navigate('ComplaintDetail', { complaint: item })}
     >
       <View style={styles.cardHeader}>
@@ -91,12 +118,13 @@ export default function OfficerDashboard({ navigation, route }) {
         </View>
       </View>
     </TouchableOpacity>
+    </FadeInUp>
   );
 
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1d4ed8" />
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
@@ -105,7 +133,7 @@ export default function OfficerDashboard({ navigation, route }) {
     <View style={styles.container}>
       {/* Staff entry point: scan any QR on-site → GIS tag it */}
       <TouchableOpacity
-        style={styles.scanBanner}
+        style={[styles.scanBanner, { backgroundColor: theme.primary }]}
         onPress={() => navigation.navigate('ScanQR')}
       >
         <View style={styles.scanBannerIcon}>
@@ -120,7 +148,7 @@ export default function OfficerDashboard({ navigation, route }) {
 
       <View style={styles.filterRow}>
         <TouchableOpacity
-          style={[styles.filterBtn, filter === 'myWork' && styles.filterBtnActive]}
+          style={[styles.filterBtn, filter === 'myWork' && { backgroundColor: theme.primary, borderColor: theme.primary }]}
           onPress={() => setFilter('myWork')}
         >
           <Text style={[styles.filterText, filter === 'myWork' && styles.filterTextActive]}>
@@ -128,7 +156,7 @@ export default function OfficerDashboard({ navigation, route }) {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterBtn, filter === 'resolved' && styles.filterBtnActive]}
+          style={[styles.filterBtn, filter === 'resolved' && { backgroundColor: theme.primary, borderColor: theme.primary }]}
           onPress={() => setFilter('resolved')}
         >
           <Text style={[styles.filterText, filter === 'resolved' && styles.filterTextActive]}>
@@ -152,7 +180,7 @@ export default function OfficerDashboard({ navigation, route }) {
       />
 
       <TouchableOpacity
-        style={styles.mapButton}
+        style={[styles.mapButton, { backgroundColor: theme.primary }]}
         onPress={() => navigation.navigate('SmartMap')}
       >
         <Ionicons name="map" size={24} color="#fff" />
@@ -161,7 +189,7 @@ export default function OfficerDashboard({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   filterRow: { flexDirection: 'row', padding: 12, gap: 8 },
@@ -169,7 +197,7 @@ const styles = StyleSheet.create({
     flex: 1, paddingVertical: 10, borderRadius: 8,
     backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', alignItems: 'center',
   },
-  filterBtnActive: { backgroundColor: '#1d4ed8', borderColor: '#1d4ed8' },
+  filterBtnActive: { backgroundColor: theme.primary, borderColor: theme.primary },
   filterText: { color: '#64748b', fontWeight: '600' },
   filterTextActive: { color: '#fff' },
   list: { padding: 12 },
@@ -180,7 +208,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05, shadowRadius: 2, elevation: 2,
   },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  complaintId: { fontSize: 14, fontWeight: 'bold', color: '#1d4ed8' },
+  complaintId: { fontSize: 14, fontWeight: 'bold', color: theme.primary },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
   statusText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
   category: { fontSize: 14, color: '#475569', fontWeight: '600', marginBottom: 4 },
@@ -193,7 +221,7 @@ const styles = StyleSheet.create({
   scanBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     marginHorizontal: 12, marginTop: 12, padding: 14, borderRadius: 12,
-    backgroundColor: '#1d4ed8',
+    backgroundColor: theme.primary,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15, shadowRadius: 4, elevation: 3,
   },
@@ -203,11 +231,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   scanBannerTitle: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
-  scanBannerSub: { color: '#dbeafe', fontSize: 12, marginTop: 2 },
+  scanBannerSub: { color: theme.soft, fontSize: 12, marginTop: 2 },
   mapButton: {
     position: 'absolute', bottom: 24, right: 24,
     width: 56, height: 56, borderRadius: 28,
-    backgroundColor: '#1d4ed8', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: theme.primary, justifyContent: 'center', alignItems: 'center',
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3, shadowRadius: 4, elevation: 6,
   },

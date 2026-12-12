@@ -26,6 +26,7 @@ import GISTagScreen from './src/screens/surveyor/GISTagScreen';
 
 // Language / translation
 import { LanguageProvider, useLanguage } from './src/i18n';
+import { ThemeProvider } from './src/theme';
 import LanguageSelector from './src/components/LanguageSelector';
 
 // Public screens
@@ -230,6 +231,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <ThemeProvider>
       <LanguageProvider>
       <NavigationContainer theme={navTheme}>
         <StatusBar style="light" />
@@ -280,6 +282,7 @@ export default function App() {
         </RootStack.Navigator>
       </NavigationContainer>
       </LanguageProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

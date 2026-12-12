@@ -7,8 +7,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../../services/api';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 export default function ResolveComplaintScreen({ route, navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   const { complaint } = route.params;
   const [resolutionNotes, setResolutionNotes] = useState('');
@@ -100,11 +103,11 @@ export default function ResolveComplaintScreen({ route, navigation }) {
         <Text style={styles.label}>{t('attachPhotosOptional')}</Text>
         <View style={styles.photoActions}>
           <TouchableOpacity style={styles.photoBtn} onPress={takePhoto}>
-            <Ionicons name="camera" size={24} color="#1d4ed8" />
+            <Ionicons name="camera" size={24} color={theme.primary} />
             <Text style={styles.photoBtnText}>{t('camera')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.photoBtn} onPress={pickImage}>
-            <Ionicons name="images" size={24} color="#1d4ed8" />
+            <Ionicons name="images" size={24} color={theme.primary} />
             <Text style={styles.photoBtnText}>{t('gallery')}</Text>
           </TouchableOpacity>
         </View>
@@ -134,10 +137,10 @@ export default function ResolveComplaintScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc', padding: 12 },
   section: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12 },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1d4ed8', marginBottom: 8 },
+  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: theme.primary, marginBottom: 8 },
   complaintDesc: { fontSize: 14, color: '#64748b', lineHeight: 22 },
   label: { fontSize: 14, fontWeight: '600', color: '#475569', marginBottom: 8 },
   textInput: {
@@ -151,7 +154,7 @@ const styles = StyleSheet.create({
     gap: 8, paddingVertical: 14, borderRadius: 8,
     borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc',
   },
-  photoBtnText: { fontSize: 14, color: '#1d4ed8', fontWeight: '600' },
+  photoBtnText: { fontSize: 14, color: theme.primary, fontWeight: '600' },
   imageRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   imageContainer: { width: 80, height: 80, backgroundColor: '#f1f5f9', borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
   imagePreview: { fontSize: 10, color: '#64748b' },

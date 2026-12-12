@@ -52,6 +52,14 @@ const ALL_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
+  // Pages that live outside the sidebar (Settings, detail screens) still need a
+  // sensible title in the top bar instead of falling back to "Dashboard".
+  const pageTitle = useMemo(() => {
+    const seg = location.pathname.split('/').filter(Boolean);
+    const last = seg[seg.length - 1] || 'dashboard';
+    if (seg.length > 1 && /^[a-f0-9]{24}$/i.test(last)) return 'Details';
+    return last.replace(/-/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+  }, [location.pathname]);
   const { user, logout } = useAuthStore();
   const { branding, logoUrl } = useBranding();
 
@@ -208,7 +216,7 @@ export default function Layout() {
 
             <div className="min-w-0 flex-1">
               <h1 className="text-[15px] font-semibold text-ink-900 truncate">
-                {activeItem?.label || 'Dashboard'}
+                {activeItem?.label || pageTitle}
               </h1>
             </div>
 

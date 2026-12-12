@@ -12,6 +12,7 @@ import {
 } from '../../utils/stamp';
 import CameraCapture from '../../components/CameraCapture';
 import { useLanguage } from '../../i18n';
+import { useTheme } from '../../theme';
 
 /**
  * Assigned-work stage screen (mobile staff).
@@ -53,6 +54,8 @@ const STAGE_CONFIG = {
 };
 
 export default function WorkStageScreen({ route, navigation }) {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
   const { t } = useLanguage();
   const { complaint, action = 'START_WORK' } = route.params || {};
   const cfg = STAGE_CONFIG[action] || STAGE_CONFIG.START_WORK;
@@ -240,7 +243,7 @@ export default function WorkStageScreen({ route, navigation }) {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>① Location stamp *</Text>
         {locating ? (
-          <View style={styles.row}><ActivityIndicator color="#1d4ed8" /><Text style={styles.hint}>Reading GPS…</Text></View>
+          <View style={styles.row}><ActivityIndicator color={theme.primary} /><Text style={styles.hint}>Reading GPS…</Text></View>
         ) : coords ? (
           <>
             <Text style={styles.coords}>{formatCoords(coords.latitude, coords.longitude)}</Text>
@@ -253,7 +256,7 @@ export default function WorkStageScreen({ route, navigation }) {
           <Text style={styles.warnText}>No GPS yet — required for the geo-stamp.</Text>
         )}
         <TouchableOpacity style={styles.ghostBtn} onPress={captureGPS} disabled={locating}>
-          <Ionicons name="navigate" size={16} color="#1d4ed8" />
+          <Ionicons name="navigate" size={16} color={theme.primary} />
           <Text style={styles.ghostBtnText}>{coords ? 'Refresh GPS' : 'Capture GPS'}</Text>
         </TouchableOpacity>
       </View>
@@ -328,7 +331,7 @@ export default function WorkStageScreen({ route, navigation }) {
           ))}
           {photos.length < 3 && (
             <TouchableOpacity style={styles.addPhoto} onPress={() => setCameraOpen(true)}>
-              <Ionicons name="camera" size={26} color="#1d4ed8" />
+              <Ionicons name="camera" size={26} color={theme.primary} />
               <Text style={styles.addPhotoText}>Capture</Text>
             </TouchableOpacity>
           )}
@@ -363,7 +366,7 @@ export default function WorkStageScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc', padding: 12 },
   stageHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff',
@@ -375,7 +378,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 14, fontWeight: 'bold', color: '#475569', marginBottom: 8 },
   requiredNote: { fontSize: 11, color: '#ef4444', fontWeight: '600' },
   assetName: { fontSize: 15, fontWeight: '600', color: '#1e293b' },
-  assetMeta: { fontSize: 12, color: '#1d4ed8', fontFamily: 'monospace', marginTop: 2 },
+  assetMeta: { fontSize: 12, color: theme.primary, fontFamily: 'monospace', marginTop: 2 },
   desc: { fontSize: 13, color: '#64748b', marginTop: 8, lineHeight: 19 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   coords: { fontSize: 13, fontFamily: 'monospace', fontWeight: '600', color: '#166534' },
@@ -384,9 +387,9 @@ const styles = StyleSheet.create({
   ghostBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     marginTop: 10, paddingVertical: 10, borderRadius: 8,
-    borderWidth: 1, borderColor: '#bfdbfe', backgroundColor: '#eff6ff',
+    borderWidth: 1, borderColor: '#bfdbfe', backgroundColor: theme.soft,
   },
-  ghostBtnText: { color: '#1d4ed8', fontWeight: '600', fontSize: 13 },
+  ghostBtnText: { color: theme.primary, fontWeight: '600', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#e2e8f0' },
   chipActive: { backgroundColor: '#6366f1', borderColor: '#6366f1' },
@@ -411,10 +414,10 @@ const styles = StyleSheet.create({
   photoTagText: { color: '#fff', fontSize: 8, fontWeight: 'bold' },
   addPhoto: {
     width: 92, height: 92, borderRadius: 8, borderWidth: 2, borderStyle: 'dashed',
-    borderColor: '#bfdbfe', backgroundColor: '#eff6ff',
+    borderColor: '#bfdbfe', backgroundColor: theme.soft,
     justifyContent: 'center', alignItems: 'center', gap: 4,
   },
-  addPhotoText: { fontSize: 11, color: '#1d4ed8', fontWeight: '600' },
+  addPhotoText: { fontSize: 11, color: theme.primary, fontWeight: '600' },
   submit: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingVertical: 16, borderRadius: 12,

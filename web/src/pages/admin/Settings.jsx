@@ -118,9 +118,10 @@ export default function Settings() {
               placeholder="Mela Seva"
             />
             <button
-              className="btn-primary flex-shrink-0"
+              className={`btn-primary flex-shrink-0 ${name.trim() === branding.projectName && !savingName ? 'opacity-60' : ''}`}
               onClick={saveName}
-              disabled={savingName || name.trim() === branding.projectName}
+              disabled={savingName || !name.trim() || name.trim() === branding.projectName}
+              title={name.trim() === branding.projectName ? 'No changes to save' : 'Save the project name'}
             >
               {savingName ? <FiRefreshCw className="animate-spin" size={15} /> : <FiCheck size={15} />}
               Save
