@@ -46,6 +46,7 @@ function FadeInUp({ children, delay = 0 }) {
 export default function OfficerDashboard({ navigation, route }) {
   const { t } = useLanguage();
   const { theme, projectName } = useTheme();
+  const styles = makeStyles(theme);
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

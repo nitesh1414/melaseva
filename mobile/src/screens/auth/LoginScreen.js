@@ -12,6 +12,8 @@ import { useTheme } from '../../theme';
 
 export default function LoginScreen({ onLogin, navigation }) {
   const { t } = useLanguage();
+  const { theme, projectName, logoUrl } = useTheme();
+  const styles = makeStyles(theme);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);

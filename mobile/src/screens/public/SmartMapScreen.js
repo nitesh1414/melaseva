@@ -80,7 +80,8 @@ export default function SmartMapScreen({ navigation }) {
     try {
       if (Platform.OS === 'web') {
         const pos = await getBrowserPosition();
-        setRegion({
+        setLocation({ latitude: pos.latitude, longitude: pos.longitude });
+        setMapRegion({
           latitude: pos.latitude,
           longitude: pos.longitude,
           latitudeDelta: 0.01,
