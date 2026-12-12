@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { FiMapPin, FiX, FiSearch, FiLayers } from 'react-icons/fi';
+import { FiMapPin, FiX, FiSearch, FiLayers, FiCrosshair, FiExternalLink, FiNavigation } from 'react-icons/fi';
+import { useJsApiLoader } from '@react-google-maps/api';
+import { markerIcon, typeMeta, accuracyBand } from '../../components/map/pinStyles';
 import api, { gisMapAPI } from '../../services/api';
 import GoogleMapView from '../../components/GoogleMap';
 
@@ -14,12 +16,25 @@ import GoogleMapView from '../../components/GoogleMap';
  * QR, so the map reflects ground truth rather than an address guess.
  */
 
-const ASSET_ICONS = {
-  ELECTRICAL_POLE: '⚡', STREET_LIGHT: '💡', WATER_TANK: '🚰', TRANSFORMER: '🔌',
-  TOILET: '🚻', SIGN_BOARD: '🪧', GATE: '🚪', TOWER: '📡',
+
+const ACCURACY_TONE = {
+  emerald: 'bg-emerald-50 text-emerald-700',
+  sky: 'bg-sky-50 text-sky-700',
+  amber: 'bg-amber-50 text-amber-700',
+  rose: 'bg-rose-50 text-rose-700',
+  slate: 'bg-slate-100 text-slate-600',
 };
 
+/** One-tap street-level view of the exact tagged point. */
+function mapsUrl(lat, lng) {
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}&zoom=19`;
+}
+
 export default function GisAssetMap() {
+  const { isLoaded: mapsLoaded } = useJsApiLoader({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '',
+    libraries: ['places'],
+  });
   const [selected, setSelected] = useState(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -55,12 +70,22 @@ export default function GisAssetMap() {
   const markers = useMemo(() => filtered
     .filter((p) => Array.isArray(p.coordinates) && p.coordinates.length === 2)
     .map((p) => ({
+      id: p.id,
       lat: p.coordinates[1],
       lng: p.coordinates[0],
-      label: p.name,
-      color: p.kind === 'QR_ONLY' ? '#8b5cf6' : '#1d4ed8',
+      title: `${p.name || p.qrCode}${p.gpsAccuracy != null ? ` · ±${Math.round(p.gpsAccuracy)} m` : ''}`,
+      // A pin carries its type's glyph/colour and its own accuracy halo, so a
+      // rough GPS fix looks rough instead of pretending to be exact.
+      icon: mapsLoaded
+        ? markerIcon(window.google, {
+          type: p.kind === 'QR_ONLY' ? 'SIGN_BOARD' : p.assetType,
+          selected: selected?.id === p.id,
+          accuracy: p.gpsAccuracy,
+        })
+        : undefined,
+      zIndex: selected?.id === p.id ? 1000 : undefined,
       asset: p,
-    })), [filtered]);
+    })), [filtered, selected, mapsLoaded]);
 
   const center = useMemo(() => {
     if (event?.location?.latitude) {
@@ -159,7 +184,7 @@ export default function GisAssetMap() {
                   typeFilter === t ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                {ASSET_ICONS[t] || ''} {t.replace(/_/g, ' ').toLowerCase()}
+                {typeMeta(t).glyph} {t.replace(/_/g, ' ').toLowerCase()}
               </button>
             ))}
           </div>
@@ -180,8 +205,11 @@ export default function GisAssetMap() {
                   }`}
                 >
                   <div className="flex items-start gap-2">
-                    <span className="text-base leading-none mt-0.5">
-                      {ASSET_ICONS[p.assetType] || (p.kind === 'QR_ONLY' ? '📌' : '📍')}
+                    <span
+                      className="grid place-items-center w-7 h-7 rounded-lg text-sm leading-none flex-shrink-0 mt-0.5"
+                      style={{ backgroundColor: `${typeMeta(p.assetType).color}1a`, color: typeMeta(p.assetType).color }}
+                    >
+                      {typeMeta(p.assetType).glyph}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-slate-800 truncate">
@@ -194,6 +222,10 @@ export default function GisAssetMap() {
                       {p.address && (
                         <p className="text-[11px] text-slate-400 truncate">{p.address}</p>
                       )}
+                      <span className={`inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${ACCURACY_TONE[accuracyBand(p.gpsAccuracy).tone]}`}>
+                        <FiCrosshair size={9} />
+                        {accuracyBand(p.gpsAccuracy).label}
+                      </span>
                     </div>
                   </div>
                 </button>
@@ -241,14 +273,26 @@ export default function GisAssetMap() {
               )}
             </dl>
 
+            {selected.gpsAccuracy != null && (
+              <div className={`mt-3 flex items-start gap-2 rounded-lg px-3 py-2 ${ACCURACY_TONE[accuracyBand(selected.gpsAccuracy).tone]}`}>
+                <FiCrosshair size={14} className="mt-0.5 flex-shrink-0" />
+                <p className="text-[11px] leading-relaxed">
+                  <strong>{accuracyBand(selected.gpsAccuracy).label}.</strong>{' '}
+                  {Number(selected.gpsAccuracy) <= 25
+                    ? 'The pin sits at the captured GPS point.'
+                    : 'The fix was coarse, so the true position may be up to this far from the pin — treat the ring as the search area.'}
+                </p>
+              </div>
+            )}
+
             <div className="mt-4 flex gap-2">
               <a
-                href={`https://www.google.com/maps?q=${selected.coordinates?.[1]},${selected.coordinates?.[0]}`}
+                href={mapsUrl(selected.coordinates?.[1], selected.coordinates?.[0])}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 text-center text-sm font-semibold bg-blue-600 text-white py-2.5 rounded-lg hover:bg-blue-700"
               >
-                Open in Google Maps
+                <FiNavigation size={13} className="inline mr-1" /> Street level
               </a>
               {selected.qrCode && (
                 <Link

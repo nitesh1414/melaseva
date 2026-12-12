@@ -24,8 +24,9 @@ const root = path.join(__dirname, '..', 'node_modules', '@rckflr', 'easydb-serve
 const DB = path.join(root, 'storage', 'database-manager.js');
 const UP = path.join(root, 'query', 'updater.js');
 const CR = path.join(root, 'commands', 'crud.js');
+const MT = path.join(root, 'query', 'matcher.js');
 
-for (const f of [DB, UP, CR]) {
+for (const f of [DB, UP, CR, MT]) {
   if (!fs.existsSync(f)) {
     console.error(`✗ @rckflr/easydb-server not installed (missing ${f})`);
     process.exit(1);
@@ -118,6 +119,54 @@ if (!cr.includes('isInsert: true')) {
   console.log('✓ shim 4: upsert isInsert');
 } else {
   console.log('· shim 4 already applied');
+}
+
+// ── shim 5 ──────────────────────────────────────────────────────────────
+// Range comparisons against dates. Documents come back from the sqlite
+// adapter with dates as ISO **strings**, so `createdAt: { $gte: new Date() }`
+// compares string-to-Date and is silently always false — date-filtered
+// queries (the dashboard range picker, report windows) returned zero rows.
+// Coerce both sides to a timestamp whenever either is a Date or a date-looking
+// ISO string.
+let mt = fs.readFileSync(MT, 'utf8');
+if (!mt.includes('SHIM 5')) {
+  const anchor = `function normalizeCompare(val) {
+  if (val instanceof ObjectId) return val.toHexString();
+  return val;
+}`;
+  const replacement = `const ISO_DATE = /^\\d{4}-\\d{2}-\\d{2}([T ]\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?)?$/;
+
+/** Comparable form of a value: ObjectIds as hex, dates as epoch millis. */
+function normalizeCompare(val) {
+  if (val instanceof ObjectId) return val.toHexString();
+  if (val instanceof Date) return val.getTime();
+  if (typeof val === 'string' && ISO_DATE.test(val)) {
+    const t = Date.parse(val);
+    if (!Number.isNaN(t)) return t;
+  }
+  return val;
+}
+
+/** SHIM 5: coerce both sides so a Date never meets a stored ISO string. */
+function comparable(val) {
+  const n = normalizeCompare(val);
+  return n;
+}`;
+  if (mt.includes(anchor)) {
+    mt = mt.replace(anchor, replacement);
+    // route every range operator through comparable() on both sides
+    mt = mt.replace(/val > normalizeCompare\(operand\)/g, 'comparable(val) > comparable(operand)');
+    mt = mt.replace(/val >= normalizeCompare\(operand\)/g, 'comparable(val) >= comparable(operand)');
+    mt = mt.replace(/val < normalizeCompare\(operand\)/g, 'comparable(val) < comparable(operand)');
+    mt = mt.replace(/val <= normalizeCompare\(operand\)/g, 'comparable(val) <= comparable(operand)');
+    mt = mt.replace('module.exports = {', 'module.exports = { comparable,');
+    fs.writeFileSync(MT, mt);
+    console.log('✓ shim 5: date-range comparison');
+  } else {
+    console.log('! shim 5 anchor not found — inspect ' + MT);
+  }
+} else {
+  console.log('· shim 5 already applied');
 }
 
 console.log('\nTest DB shims ready.');

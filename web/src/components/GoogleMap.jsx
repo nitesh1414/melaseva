@@ -28,7 +28,14 @@ export default function GoogleMapView({ markers = [], center, zoom = 15, height 
   const mapCenter = useMemo(() => {
     if (center) return center;
     if (markers.length > 0) {
-      return { lat: markers[0].lat, lng: markers[0].lng };
+      if (markers.length === 1) return { lat: markers[0].lat, lng: markers[0].lng };
+      // Centre on the cluster's midpoint so the whole spread is visible.
+      const lats = markers.map((m) => m.lat);
+      const lngs = markers.map((m) => m.lng);
+      return {
+        lat: (Math.min(...lats) + Math.max(...lats)) / 2,
+        lng: (Math.min(...lngs) + Math.max(...lngs)) / 2,
+      };
     }
     return { lat: 21.1458, lng: 79.0882 }; // Nagpur default
   }, [center, markers]);
@@ -75,9 +82,12 @@ export default function GoogleMapView({ markers = [], center, zoom = 15, height 
     >
       {markers.map((m, i) => (
         <Marker
-          key={i}
+          key={m.id || i}
           position={{ lat: m.lat, lng: m.lng }}
-          label={m.label ? { text: m.label, color: '#fff' } : undefined}
+          icon={m.icon}
+          title={m.title || m.label}
+          zIndex={m.zIndex}
+          label={m.icon ? undefined : (m.label ? { text: m.label, color: '#fff' } : undefined)}
           onClick={() => onClickMarker?.(m)}
         />
       ))}

@@ -14,6 +14,7 @@ import UserList from './pages/admin/UserList';
 import EventManagement from './pages/admin/EventManagement';
 import QRCodeManagement from './pages/admin/QRCodeManagement';
 import Reports from './pages/admin/Reports';
+import Settings from './pages/admin/Settings';
 import DepartmentCategory from './pages/admin/DepartmentCategory';
 import MasterData from './pages/admin/MasterData';
 import PublicComplaint from './pages/public/PublicComplaint';
@@ -88,6 +89,9 @@ function App() {
           
           {/* Reports */}
           <Route path="reports" element={<Reports />} />
+
+          {/* Branding & preferences */}
+          <Route path="settings" element={<Settings />} />
         </Route>
         
         {/* Fallback */}

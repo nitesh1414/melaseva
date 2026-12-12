@@ -7,6 +7,9 @@ const Department = require('../models/Department');
 const Event = require('../models/Event');
 const { Zone, Sector, Road } = require('../models/ZoneSectorRoad');
 const logger = require('../utils/logger');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 
 // ==========================================
 // PUBLIC ROUTES (no authentication required)
@@ -420,6 +423,99 @@ router.get('/sms-templates', authenticate, async (req, res) => {
     res.json({ success: true, data: templates });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch SMS templates' });
+  }
+});
+
+// === BRANDING (project name, logo, colour theme) ===
+// Public: the login screen and the mobile app need the branding before anyone
+// is authenticated, so this pair of settings is readable without a token.
+const BRANDING_DEFAULTS = {
+  projectName: 'Mela Seva',
+  logoUrl: null,
+  theme: 'growly',
+};
+const BRANDING_KEYS = ['projectName', 'logoUrl', 'theme'];
+
+async function readBranding() {
+  const rows = await SystemSettings.find({ isGlobal: true, key: { $in: BRANDING_KEYS } });
+  const out = { ...BRANDING_DEFAULTS };
+  rows.forEach((r) => { if (r.value !== undefined && r.value !== null) out[r.key] = r.value; });
+  return out;
+}
+
+router.get('/public/branding', async (req, res) => {
+  try {
+    res.json({ success: true, data: await readBranding() });
+  } catch (error) {
+    logger.error('Read branding failed:', error);
+    // Never block app start-up on branding
+    res.json({ success: true, data: BRANDING_DEFAULTS });
+  }
+});
+
+// Logo upload — kept on /master so the branding PUT stays JSON-only
+const uploadLogo = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = path.join(__dirname, '..', '..', 'uploads', 'branding');
+      try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { /* exists */ }
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase() || '.png';
+      cb(null, `logo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext}`);
+    },
+  }),
+  fileFilter: (req, file, cb) => {
+    const ok = /\.(jpeg|jpg|png|gif|svg|webp)$/i.test(path.extname(file.originalname || ''));
+    cb(null, ok);
+  },
+  limits: { fileSize: 2 * 1024 * 1024 }, // a logo has no business being big
+}).single('logo');
+
+router.post('/branding/logo', authenticate, authorize('event:manage'), uploadLogo, async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'Upload a PNG, JPG, SVG or WEBP file under 2 MB' });
+    }
+    const url = `/uploads/branding/${req.file.filename}`;
+    await SystemSettings.findOneAndUpdate(
+      { key: 'logoUrl', isGlobal: true },
+      { key: 'logoUrl', value: url, isGlobal: true },
+      { upsert: true, new: true },
+    );
+    res.json({ success: true, data: { logoUrl: url } });
+  } catch (error) {
+    logger.error('Logo upload failed:', error);
+    res.status(500).json({ success: false, message: 'Failed to upload the logo' });
+  }
+});
+
+router.put('/public/branding', authenticate, authorize('event:manage'), async (req, res) => {
+  try {
+    const patch = {};
+    BRANDING_KEYS.forEach((k) => {
+      if (req.body[k] !== undefined) patch[k] = req.body[k];
+    });
+    if (!Object.keys(patch).length) {
+      return res.status(400).json({ success: false, message: 'Nothing to update' });
+    }
+    if (patch.projectName !== undefined) {
+      const name = String(patch.projectName).trim();
+      if (!name) return res.status(400).json({ success: false, message: 'Project name cannot be empty' });
+      patch.projectName = name.slice(0, 60);
+    }
+    for (const [key, value] of Object.entries(patch)) {
+      await SystemSettings.findOneAndUpdate(
+        { key, isGlobal: true },
+        { key, value, isGlobal: true },
+        { upsert: true, new: true },
+      );
+    }
+    res.json({ success: true, data: await readBranding() });
+  } catch (error) {
+    logger.error('Save branding failed:', error);
+    res.status(500).json({ success: false, message: 'Failed to save branding' });
   }
 });
 
