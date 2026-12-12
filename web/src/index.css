@@ -1,0 +1,281 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Growly default — overridden at runtime by applyTheme() */
+  --brand-50: 239 246 255;
+  --brand-100: 219 234 254;
+  --brand-200: 191 219 254;
+  --brand-300: 147 197 253;
+  --brand-400: 96 165 250;
+  --brand-500: 37 99 235;
+  --brand-600: 0 55 153;
+  --brand-700: 0 45 122;
+  --brand-800: 0 35 96;
+  --brand-900: 0 26 71;
+  --accent-500: 61 115 182;
+  --accent-600: 45 92 155;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-canvas text-ink-900 font-sans antialiased;
+  }
+  /* Respect users who ask for less motion */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  /* Slim, unobtrusive scrollbars */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(203 213 225 / 0.7);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: rgb(148 163 184 / 0.8); background-clip: content-box; }
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-500/50 ring-offset-2 ring-offset-white;
+  }
+}
+
+@layer components {
+  /* ── Buttons ─────────────────────────────────────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 font-semibold rounded-xl
+           transition-all duration-200 ease-smooth
+           active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white px-4 py-2.5 text-sm shadow-sm
+           hover:bg-brand-700 hover:shadow-card-hover;
+  }
+  .btn-secondary {
+    @apply btn bg-white text-ink-700 px-4 py-2.5 text-sm border border-slate-200 shadow-sm
+           hover:border-slate-300 hover:bg-slate-50;
+  }
+  .btn-ghost {
+    @apply btn text-ink-500 px-3 py-2 text-sm hover:bg-slate-100 hover:text-ink-900;
+  }
+  .btn-danger {
+    @apply btn bg-rose-600 text-white px-4 py-2.5 text-sm shadow-sm hover:bg-rose-700;
+  }
+  .btn-success {
+    @apply btn bg-emerald-600 text-white px-4 py-2.5 text-sm shadow-sm hover:bg-emerald-700;
+  }
+  .btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
+
+  /* ── Surfaces ────────────────────────────────────────────────────── */
+  .card {
+    @apply bg-white rounded-2xl border border-slate-200/70 shadow-card;
+  }
+  .card-pad { @apply p-5; }
+  .card-hover {
+    @apply transition-all duration-300 ease-smooth hover:shadow-card-hover hover:-translate-y-0.5;
+  }
+  .panel-title { @apply text-sm font-semibold text-ink-900; }
+  .panel-sub { @apply text-xs text-ink-400; }
+
+  /* ── Forms ───────────────────────────────────────────────────────── */
+  .input {
+    @apply w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl
+           placeholder:text-slate-400 text-ink-900
+           transition-all duration-200
+           focus:outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500;
+  }
+  .label { @apply block text-xs font-semibold text-ink-700 mb-1.5; }
+  .select { @apply input appearance-none cursor-pointer; }
+
+  /* ── Badges ──────────────────────────────────────────────────────── */
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold
+           tracking-wide whitespace-nowrap;
+  }
+  .badge-new         { @apply badge bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/15; }
+  .badge-received    { @apply badge bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/15; }
+  .badge-assigned    { @apply badge bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15; }
+  .badge-in-progress { @apply badge bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/15; }
+  .badge-resolved    { @apply badge bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15; }
+  .badge-closed      { @apply badge bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/15; }
+  .badge-rejected    { @apply badge bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/15; }
+  .badge-escalated   { @apply badge bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15; }
+  .badge-reassigned  { @apply badge bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/15; }
+  .badge-overdue     { @apply badge bg-red-600 text-white; }
+
+  /* ── Nav ─────────────────────────────────────────────────────────── */
+  .nav-item {
+    @apply relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium
+           text-slate-500 transition-all duration-200 ease-smooth
+           hover:bg-slate-100 hover:text-ink-900;
+  }
+  .nav-item-active {
+    @apply bg-brand-600 text-white shadow-sm hover:bg-brand-600 hover:text-white;
+  }
+
+  /* ── Skeleton shimmer ────────────────────────────────────────────── */
+  .skeleton {
+    @apply relative overflow-hidden bg-slate-100 rounded-lg;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.65), transparent);
+  }
+
+  /* ── Staggered list entrance ─────────────────────────────────────── */
+  .stagger > * { animation: fade-up 0.4s cubic-bezier(0.22,1,0.36,1) both; }
+  .stagger > *:nth-child(1) { animation-delay: 0.02s; }
+  .stagger > *:nth-child(2) { animation-delay: 0.06s; }
+  .stagger > *:nth-child(3) { animation-delay: 0.10s; }
+  .stagger > *:nth-child(4) { animation-delay: 0.14s; }
+  .stagger > *:nth-child(5) { animation-delay: 0.18s; }
+  .stagger > *:nth-child(6) { animation-delay: 0.22s; }
+}
+
+/* Google Maps container */
+.gm-style { border-radius: 0.75rem; }
+
+/* Specific, branded map pins */
+.map-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 50% 2px;
+  transform: rotate(-45deg);
+  box-shadow: 0 2px 6px rgba(16,24,40,0.28);
+  transition: transform 0.18s cubic-bezier(0.22,1,0.36,1), box-shadow 0.18s;
+}
+.map-pin > span { transform: rotate(45deg); font-size: 13px; line-height: 1; }
+.map-pin:hover { transform: rotate(-45deg) scale(1.15); box-shadow: 0 4px 12px rgba(16,24,40,0.35); z-index: 5; }
+.map-pin-selected { transform: rotate(-45deg) scale(1.25); z-index: 10; }
+.map-pin-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: pulse-ring 2s cubic-bezier(0.4,0,0.6,1) infinite;
+}
+
+/* ── Google Website Translator widget: hide chrome, keep translations ── */
+.goog-te-banner-frame,
+.goog-te-banner-frame.skiptranslate,
+iframe.skiptranslate,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-tooltip,
+.goog-tooltip:hover { display: none !important; }
+body { top: 0 !important; }
+.goog-text-highlight { background: transparent !important; box-shadow: none !important; }
+#google_translate_element { display: none !important; }
+
+/* Recharts polish */
+.recharts-cartesian-axis-tick-value { font-size: 11px; fill: #8b94a3; }
+.recharts-default-tooltip {
+  border-radius: 12px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 8px 24px -8px rgba(16,24,40,0.18) !important;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Accessibility preferences (set from Accessibility → Preferences)
+   Baseline is WCAG 2.1 AA; everything here is an optional enhancement.
+   ───────────────────────────────────────────────────────────────────── */
+
+/* 1.4.4 Resize text — scale the root so rem-based type grows together. */
+html {
+  font-size: calc(16px * var(--a11y-text-scale, 1));
+}
+
+/* 2.3.3 Animation from interactions — honour the in-app switch as well as
+   the OS setting handled above. */
+.a11y-reduce-motion *,
+.a11y-reduce-motion *::before,
+.a11y-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* 1.4.1 Use of colour — links get a second, non-colour cue. */
+.a11y-underline-links a:not([class*="btn"]):not([role="button"]) {
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}
+
+/* 1.4.6 Contrast enhanced — darken muted text and firm up borders. */
+.a11y-high-contrast {
+  --tw-prose-body: #000;
+}
+.a11y-high-contrast .text-ink-400,
+.a11y-high-contrast .text-ink-500,
+.a11y-high-contrast .text-slate-400,
+.a11y-high-contrast .text-slate-500,
+.a11y-high-contrast .text-gray-400,
+.a11y-high-contrast .text-gray-500 {
+  color: #111827 !important;
+}
+.a11y-high-contrast .card,
+.a11y-high-contrast .panel,
+.a11y-high-contrast table {
+  border-color: #4b5563 !important;
+}
+.a11y-high-contrast :focus-visible {
+  outline: 3px solid #000 !important;
+  outline-offset: 2px;
+}
+
+/* Readable spacing — helps readers with dyslexia without changing the font
+   stack, so it cannot break layout metrics. */
+.a11y-readable-font body,
+.a11y-readable-font p,
+.a11y-readable-font li,
+.a11y-readable-font td,
+.a11y-readable-font th,
+.a11y-readable-font label,
+.a11y-readable-font button,
+.a11y-readable-font input,
+.a11y-readable-font select,
+.a11y-readable-font textarea {
+  letter-spacing: 0.03em;
+  word-spacing: 0.14em;
+  line-height: 1.85 !important;
+}
+
+/* Skip link — first thing a keyboard user reaches. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background: rgb(var(--brand-600));
+  color: #fff;
+  font-weight: 600;
+  border-radius: 0 0 0.75rem 0;
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: 0;
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+
+@media print {
+  .skip-link,
+  .no-print { display: none !important; }
+}
