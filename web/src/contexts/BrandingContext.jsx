@@ -60,7 +60,7 @@ export function BrandingProvider({ children }) {
   const reload = useCallback(async () => {
     try {
       // Public endpoint — the login screen needs the branding too.
-      const res = await api.get('/settings/public/branding');
+      const res = await api.get('/masters/public/branding');
       if (res.data?.success) apply(res.data.data);
     } catch {
       // Keep whatever we have cached; branding must never block the app.
@@ -75,7 +75,7 @@ export function BrandingProvider({ children }) {
     const next = { ...branding, ...patch };
     // Optimistic — the UI reacts instantly, the request confirms it.
     apply(next);
-    await api.put('/settings/public/branding', patch);
+    await api.put('/masters/public/branding', patch);
     return apply(next);
   }, [branding, apply]);
 
