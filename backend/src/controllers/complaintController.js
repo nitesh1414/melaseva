@@ -5,7 +5,16 @@ const { SLARule, AuditLog, Notification } = require('../models/Masters');
 const { COMPLAINT_STATUS, COMPLAINT_PRIORITY } = require('../../../shared/constants');
 const logger = require('../utils/logger');
 
-const { sendNotification } = require('../services/notificationService');
+const { sendNotification, notifyComplainantOfResolution } = require('../services/notificationService');
+const pushService = require('../services/pushService');
+
+/**
+ * Socket room for an event. `complaint.event` is a populated document after
+ * `.populate('event')`, and clients send plain ids — both must resolve to the
+ * same room name or broadcasts land in `event_[object Object]` where nobody is
+ * listening (this silently broke realtime toasts for staff-created complaints).
+ */
+const eventRoom = (e) => `event_${e && e._id ? e._id : e}`;
 const { verifyComplaintLocation } = require('../services/locationVerificationService');
 
 /**
@@ -203,7 +212,7 @@ exports.createComplaint = async (req, res) => {
 
     // Emit socket event for real-time updates
     if (global.io) {
-      global.io.to(`event_${complaint.event}`).emit('complaintUpdated', {
+      global.io.to(eventRoom(complaint.event)).emit('complaintUpdated', {
         type: 'COMPLAINT_CREATED',
         complaint: {
           _id: complaint._id,
@@ -213,7 +222,7 @@ exports.createComplaint = async (req, res) => {
           priority: complaint.priority,
         },
       });
-      global.io.to(`event_${complaint.event}`).emit('notification', {
+      global.io.to(eventRoom(complaint.event)).emit('notification', {
         type: 'NEW_COMPLAINT',
         title: 'New Complaint Raised',
         message: `Complaint ${complaintNumber} has been raised - ${category}`,
@@ -544,7 +553,7 @@ exports.reassignDepartment = async (req, res) => {
 
     // Emit socket event
     if (global.io) {
-      global.io.to(`event_${complaint.event}`).emit('complaintUpdated', {
+      global.io.to(eventRoom(complaint.event)).emit('complaintUpdated', {
         type: 'DEPARTMENT_REASSIGNED',
         complaintId: complaint._id,
         fromDepartment: oldDepartment,
@@ -692,6 +701,12 @@ exports.updateComplaintStatus = async (req, res) => {
       relatedComplaint: complaint._id,
     });
 
+    // The person who raised it hears about it on every channel (in-app,
+    // push, SMS) — only when the complaint actually reached RESOLVED.
+    if (status === COMPLAINT_STATUS.RESOLVED && previousStatus !== COMPLAINT_STATUS.RESOLVED) {
+      await notifyComplainantOfResolution(complaint);
+    }
+
     res.json({
       success: true,
       message: `Complaint status updated to ${status}`,
@@ -789,6 +804,9 @@ exports.resolveComplaint = async (req, res) => {
       message: `Complaint ${complaint.complaintNumber} has been resolved`,
       relatedComplaint: complaint._id,
     });
+
+    // Message the complainant: in-app bell + device push + SMS.
+    await notifyComplainantOfResolution(complaint);
 
     res.json({
       success: true,
@@ -910,7 +928,7 @@ exports.createPublicComplaint = async (req, res) => {
 
     // Emit socket event for real-time admin update
     if (global.io) {
-      global.io.to(`event_${eventId}`).emit('notification', {
+      global.io.to(eventRoom(eventId)).emit('notification', {
         type: 'NEW_COMPLAINT',
         complaintNumber: complaint.complaintNumber,
       });
@@ -919,6 +937,16 @@ exports.createPublicComplaint = async (req, res) => {
         complaintNumber: complaint.complaintNumber,
       });
     }
+
+    // Device push so staff see it even with the tab in the background.
+    // Best-effort: never blocks the complaint that was just registered.
+    pushService.pushToEvent(eventId, {
+      title: 'New complaint raised',
+      body: `${complaint.complaintNumber} · ${complaint.category || 'Complaint'} · ${complaint.priority || 'MEDIUM'} priority`,
+      url: `/complaints/${complaint._id}`,
+      tag: `new-${complaint._id}`,
+      data: { type: 'NEW_COMPLAINT', relatedComplaint: complaint._id },
+    }).catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -1494,11 +1522,17 @@ exports.submitWorkAction = async (req, res) => {
 
     // Live update for the control room
     if (global.io) {
-      global.io.to(`event_${complaint.event}`).emit('complaintUpdated', {
+      global.io.to(eventRoom(complaint.event)).emit('complaintUpdated', {
         complaintNumber: complaint.complaintNumber,
         status: complaint.status,
         action,
       });
+    }
+
+    // "Complete Work" resolves the complaint on the spot — tell the
+    // complainant through every channel we have.
+    if (action === WORK_ACTIONS.COMPLETE) {
+      await notifyComplainantOfResolution(complaint);
     }
 
     return res.status(200).json({

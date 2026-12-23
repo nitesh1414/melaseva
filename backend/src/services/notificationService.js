@@ -1,5 +1,6 @@
 const { Notification, SMSTemplate } = require('../models/Masters');
 const logger = require('../utils/logger');
+const pushService = require('./pushService');
 
 // Send notification
 const sendNotification = async ({ event, type, title, message, recipient, relatedComplaint, channel = 'IN_APP' }) => {
@@ -33,9 +34,9 @@ const sendNotification = async ({ event, type, title, message, recipient, relate
 
     await Notification.insertMany(notifications);
 
-    // Emit socket event if io is available
+    // Emit socket event if io is available (event may be a populated doc)
     if (global.io) {
-      global.io.to(`event_${event}`).emit('notification', {
+      global.io.to(`event_${event && event._id ? event._id : event}`).emit('notification', {
         type,
         title,
         message,
@@ -48,6 +49,80 @@ const sendNotification = async ({ event, type, title, message, recipient, relate
   } catch (error) {
     logger.error('Send notification error:', error);
     return null;
+  }
+};
+
+/**
+ * Message the person who raised a complaint once it is resolved.
+ *
+ * Three channels, each best-effort so a failure in one never blocks the rest
+ * or the resolution itself:
+ *  1. In-app — a Notification row for the complainant's account, plus a live
+ *     socket push to their `user_{id}` room so the bell updates instantly.
+ *  2. Web Push — a device notification if their browser installed an app.
+ *  3. SMS — via the seeded COMPLAINT_RESOLVED template (mock-logged until
+ *     SMS_API_URL / SMS_API_KEY are configured).
+ *
+ * Anonymous complaints have no account (createdBy is null) but always have a
+ * mobile number, so they still get SMS — and the public track page shows the
+ * resolution message either way.
+ */
+const notifyComplainantOfResolution = async (complaint) => {
+  try {
+    if (!complaint) return;
+    const complaintNumber = complaint.complaintNumber;
+    const title = 'Your complaint is resolved';
+    const message = `Complaint ${complaintNumber} has been resolved. Open the track page to see what was done.`;
+    const relatedComplaint = complaint._id;
+
+    // 1a. In-app notification row (requires a signed-in complainant)
+    if (complaint.createdBy) {
+      await Notification.create({
+        event: complaint.event,
+        type: 'COMPLAINT_RESOLVED',
+        title,
+        message,
+        recipient: complaint.createdBy,
+        relatedComplaint,
+        channel: 'IN_APP',
+        status: 'SENT',
+        sentAt: new Date(),
+      });
+
+      // 1b. Live socket to that user's room — the bell badges without a reload
+      if (global.io) {
+        global.io.to(`user_${complaint.createdBy}`).emit('notification', {
+          type: 'COMPLAINT_RESOLVED',
+          title,
+          message,
+          complaintNumber,
+          relatedComplaint,
+          toUser: true,
+        });
+      }
+
+      // 2. Device push for that user's installed apps
+      pushService.pushToUser(complaint.createdBy, {
+        title,
+        body: `Complaint ${complaintNumber} has been resolved.`,
+        url: `/complaints/${complaint._id}`,
+        tag: `complaint-${complaint._id}`,
+        data: { type: 'COMPLAINT_RESOLVED', relatedComplaint },
+      }).catch(() => {});
+    }
+
+    // 3. SMS to the mobile number captured at registration
+    const mobile = complaint.complainant?.mobile;
+    if (mobile) {
+      sendSMS({
+        mobile,
+        template: 'COMPLAINT_RESOLVED',
+        variables: { complaintNumber },
+        event: complaint.event,
+      }).catch(() => {});
+    }
+  } catch (error) {
+    logger.error('Complainant resolution notification error:', error);
   }
 };
 
@@ -101,4 +176,4 @@ const sendSMS = async ({ mobile, template, variables, event, language = 'en' }) 
   }
 };
 
-module.exports = { sendNotification, sendSMS };
+module.exports = { sendNotification, sendSMS, notifyComplainantOfResolution };

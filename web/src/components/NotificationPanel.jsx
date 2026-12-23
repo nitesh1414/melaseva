@@ -2,19 +2,45 @@ import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { mastersAPI } from '../services/api';
 import { useAuthStore } from '../contexts/AuthContext';
-import { FiBell, FiX, FiCheck, FiClock, FiAlertCircle, FiCheckCircle } from 'react-icons/fi';
+import { FiBell, FiX, FiCheck, FiClock, FiAlertCircle, FiCheckCircle, FiZap } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { useRealtime } from '../contexts/RealtimeContext';
 
 export default function NotificationPanel({ isOpen, onClose }) {
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
   const panelRef = useRef(null);
+  const { enablePush } = useRealtime();
+  const [pushOn, setPushOn] = useState(
+    typeof Notification !== 'undefined' && Notification.permission === 'granted'
+  );
+  const [pushBusy, setPushBusy] = useState(false);
 
-  // Fetch notifications
+  const handleEnablePush = async () => {
+    if (pushOn || pushBusy) return;
+    setPushBusy(true);
+    const res = await enablePush();
+    if (res.ok) {
+      setPushOn(true);
+      toast.success('Device notifications enabled — you’ll be alerted even with this tab closed');
+    } else if (res.reason === 'denied') {
+      toast.error('Notifications are blocked — allow them in your browser settings');
+    } else if (res.reason === 'not-configured') {
+      toast('Push is not configured on the server yet (VAPID keys missing).', { icon: 'ℹ️' });
+    } else {
+      toast.error('Could not enable notifications in this browser');
+    }
+    setPushBusy(false);
+  };
+
+  // Fetch notifications — shared ['notifications'] cache with the topbar bell
+  // badge, refreshed by the realtime layer the moment one arrives.
   const { data: notificationsData, isLoading } = useQuery({
-    queryKey: ['notifications', user?._id],
-    queryFn: () => mastersAPI.listNotifications({ limit: 20, channel: 'IN_APP' }).then(res => res.data),
-    enabled: isOpen && !!user?._id,
+    queryKey: ['notifications'],
+    queryFn: () => mastersAPI.listNotifications({ limit: 50, channel: 'IN_APP' }).then(res => res.data),
+    enabled: !!user?._id,
+    refetchInterval: isOpen ? 15000 : false,
   });
 
   // Mark as read mutation
@@ -182,6 +208,30 @@ export default function NotificationPanel({ isOpen, onClose }) {
               })}
             </div>
           )}
+        </div>
+
+        {/* Device push opt-in — the tab-independent alert channel */}
+        <div className="border-t border-gray-200 bg-gray-50 px-4 py-3">
+          {pushOn ? (
+            <p className="flex items-center justify-center gap-2 text-xs font-semibold text-green-700">
+              <FiCheckCircle size={14} aria-hidden="true" /> Device notifications are on
+            </p>
+          ) : (
+            <button
+              onClick={handleEnablePush}
+              disabled={pushBusy}
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5
+                         text-xs font-bold text-white shadow-sm transition-all hover:bg-primary-700
+                         hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-60
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            >
+              <FiZap size={14} aria-hidden="true" />
+              {pushBusy ? 'Enabling…' : 'Turn on device notifications'}
+            </button>
+          )}
+          <p className="mt-1.5 text-center text-[10px] text-gray-400">
+            Get a push the moment a complaint is raised — even with this tab closed.
+          </p>
         </div>
       </div>
     </div>

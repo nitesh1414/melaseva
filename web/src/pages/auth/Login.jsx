@@ -50,8 +50,9 @@ export default function Login() {
 
       <div className="w-full max-w-md">
         {/* Logo/Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-saffron-700 rounded-2xl mb-4">
+        <div className="text-center mb-8 animate-fade-up">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-saffron-700 rounded-2xl mb-4
+                         shadow-lg shadow-saffron-900/30 hover:scale-105 transition-transform duration-300">
             <span className="text-white font-bold text-2xl">MS</span>
           </div>
           <h1 className="text-3xl font-bold text-white">{t('appName')}</h1>
@@ -59,7 +60,7 @@ export default function Login() {
         </div>
 
         {/* Login Form */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
+        <div className="bg-white rounded-2xl shadow-xl p-8 animate-fade-up" style={{ animationDelay: '120ms' }}>
           <h2 className="text-2xl font-bold text-gray-800 mb-6">{t('login')}</h2>
           
           <form onSubmit={handleSubmit}>

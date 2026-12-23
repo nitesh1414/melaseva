@@ -1,11 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import useStripChartFocus from '../../hooks/useStripChartFocus';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { complaintAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
-import toast from 'react-hot-toast';
-import { io } from 'socket.io-client';
 import {
   FiAlertCircle, FiCheckCircle, FiClock,
   FiUsers, FiActivity, FiBarChart2, FiArrowRight,
@@ -18,12 +16,9 @@ import PageHeader from '../../components/ui/PageHeader';
 import StatCard from '../../components/ui/StatCard';
 import { statusBadge, statusLabel, categoryMeta, timeAgo } from '../../utils/complaintMeta';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || '';
-
 export default function Dashboard() {
   const user = useAuthStore((state) => state.user);
   const eventId = user?.event?._id || user?.event;
-  const queryClient = useQueryClient();
   // "This week" by default: a mela dashboard that opens on an empty day looks
   // broken, and today is often just the quiet morning before gates open.
   const [dateRange, setDateRange] = useState('week');
@@ -70,26 +65,8 @@ export default function Dashboard() {
   // sort by -createdAt, so the head of the array is the latest activity.
   const latestFive = recentComplaints.slice(0, 5);
 
-  // Socket for real-time updates
-  useEffect(() => {
-    const socket = io(SOCKET_URL || '/', { transports: ['websocket', 'polling'] });
-    socket.on('connect', () => {
-      if (eventId) socket.emit('join_event', eventId);
-    });
-    socket.on('notification', (data) => {
-      // Show toast notification for new complaints
-      if (data.type === 'NEW_COMPLAINT') {
-        toast.success(`New Complaint: ${data.complaintNumber || 'Received'}`, {
-          duration: 5000,
-          icon: '🆕',
-        });
-      }
-      // Invalidate dashboard and complaint queries to refresh data
-      queryClient.invalidateQueries({ queryKey: ['dashboard', eventId] });
-      queryClient.invalidateQueries({ queryKey: ['complaints', eventId] });
-    });
-    return () => socket.disconnect();
-  }, [eventId, queryClient]);
+  // Realtime updates (new complaints, status changes) come from the single
+  // RealtimeProvider socket in App.jsx — no page-level socket here.
 
   const stats = statsData?.summary || {};
   const deptStats = statsData?.departmentStats || [];

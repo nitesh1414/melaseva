@@ -54,3 +54,41 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+/* ── Web Push ───────────────────────────────────────────────────────────
+ * Subscriptions are created from the notifications panel; without these
+ * handlers the browser would receive pushes silently and show nothing.
+ */
+self.addEventListener('push', (event) => {
+  let payload = { title: 'Mela Seva', body: 'You have a new update' };
+  try {
+    const data = event.data?.json();
+    if (data) payload = { ...payload, ...data };
+  } catch {
+    const text = event.data?.text();
+    if (text) payload.body = text;
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/mela-seva-icon-192.png',
+      badge: '/mela-seva-icon-192.png',
+      tag: payload.tag || 'mela-seva',
+      renotify: true,
+      data: { url: payload.url || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.registration.scope).href;
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) return client.focus();
+      }
+      return clients.openWindow(target);
+    })
+  );
+});

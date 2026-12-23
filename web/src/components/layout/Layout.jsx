@@ -2,6 +2,8 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../contexts/AuthContext';
 import { useBranding } from '../../contexts/BrandingContext';
 import { useState, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { mastersAPI } from '../../services/api';
 import AccessibilityToolbar from '../a11y/AccessibilityToolbar';
 import { FaUniversalAccess } from 'react-icons/fa';
 import {
@@ -71,6 +73,16 @@ export default function Layout() {
   }, [location.pathname]);
   const { user, logout } = useAuthStore();
   const { branding, logoUrl } = useBranding();
+
+  // Live unread count — same ['notifications'] cache the panel and the
+  // realtime layer share, so the badge updates the instant one arrives.
+  const { data: notifData } = useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => mastersAPI.listNotifications({ limit: 50, channel: 'IN_APP' }).then((res) => res.data),
+    enabled: !!user?._id,
+    refetchInterval: 60000,
+  });
+  const unreadCount = (notifData?.data || []).filter((n) => !n.read).length;
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebarCollapsed') === 'true');
@@ -251,11 +263,28 @@ export default function Layout() {
             <button
               onClick={() => setShowNotifications(true)}
               className="relative grid place-items-center w-9 h-9 rounded-xl bg-white border border-slate-200
-                         text-ink-500 hover:text-brand-600 hover:border-brand-200 transition-colors"
-              aria-label="Notifications"
+                         text-ink-500 hover:text-brand-600 hover:border-brand-200 transition-all
+                         hover:-translate-y-0.5 hover:shadow-sm"
+              aria-label={
+                unreadCount > 0
+                  ? `Notifications, ${unreadCount > 9 ? '9+' : unreadCount} unread`
+                  : 'Notifications'
+              }
             >
               <FiBell size={17} />
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-canvas" />
+              {unreadCount > 0 ? (
+                <span
+                  key={unreadCount}
+                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 grid place-items-center
+                             rounded-full bg-rose-600 text-[10px] font-bold text-white ring-2 ring-canvas
+                             animate-scale-in"
+                  aria-hidden="true"
+                >
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              ) : (
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-400/60 ring-2 ring-canvas" aria-hidden="true" />
+              )}
             </button>
 
             {/* Signed-in user — topbar only */}
@@ -307,7 +336,10 @@ export default function Layout() {
         </header>
 
         <main id="main-content" tabIndex={-1} className="px-4 lg:px-7 py-5 lg:py-6 focus:outline-none">
-          <Outlet />
+          {/* Route change replays a soft entrance — feels alive without slowing navigation */}
+          <div key={location.pathname} className="animate-fade-up">
+            <Outlet />
+          </div>
         </main>
       </div>
 

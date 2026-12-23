@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useAuthStore } from './contexts/AuthContext';
+import { RealtimeProvider } from './contexts/RealtimeContext';
 import Layout from './components/layout/Layout';
 import Login from './pages/auth/Login';
 import Dashboard from './pages/admin/Dashboard';
@@ -56,7 +57,7 @@ function ProtectedRoute({ children }) {
 
 function App() {
   return (
-    <>
+    <RealtimeProvider>
       <Toaster
         position="top-right"
         toastOptions={{
@@ -120,7 +121,7 @@ function App() {
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </>
+    </RealtimeProvider>
   );
 }
 

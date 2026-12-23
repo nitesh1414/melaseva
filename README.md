@@ -114,6 +114,24 @@ npm install
 npx expo start  # Start Expo development server
 ```
 
+### 4. Staff PWA Setup (web app for field staff)
+
+The native staff app also exists as an installable web app — same login,
+work queue, stage logs with geo-stamped photos, asset tagging and live
+notifications, plus an "Install app" prompt (Android/Chrome one-tap, iOS
+Share → Add to Home Screen).
+
+```bash
+cd staff-web
+npm install
+npm run dev     # Vite dev server on port 5174 (proxies /api to :5000)
+npm run build   # Production build in dist/
+```
+
+Serve `staff-web/dist/` under its own host or path (e.g. `/staff/`); build
+with `STAFF_BASE=/staff/` when it lives under a sub-path. The service worker,
+manifest and install prompt all follow the base path.
+
 ## 🔐 Default Credentials
 
 After running `npm run seed`:
@@ -283,6 +301,19 @@ cd backend
 npm run build
 NODE_ENV=production npm start
 ```
+
+Web Push is optional but recommended for the live staff alerts: generate
+VAPID keys once and put them in `backend/.env` —
+
+```bash
+cd backend
+npx web-push generate-vapid-keys
+# → VAPID_PUBLIC_KEY=…  VAPID_PRIVATE_KEY=…  (plus VAPID_SUBJECT=mailto:you@example.com)
+```
+
+Without these keys everything else works; push delivery is logged as a
+no-op. SMS to complainants (`SMS_API_URL` / `SMS_API_KEY`) behaves the same
+way — templates are seeded, delivery activates when a provider is configured.
 
 ### Web
 ```bash

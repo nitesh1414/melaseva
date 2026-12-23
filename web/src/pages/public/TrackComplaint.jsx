@@ -63,7 +63,7 @@ export default function TrackComplaint() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <main id="main-content" className="min-h-screen bg-gray-50">
       <div className="bg-primary-800 text-white p-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center">
@@ -244,13 +244,24 @@ export default function TrackComplaint() {
               </div>
             )}
 
-            {/* Resolution */}
+            {/* Resolution — the message back to the person who raised it */}
             {result.resolution && (
-              <div className="card bg-green-50 border border-green-200">
-                <h3 className="font-semibold text-green-800 mb-3 flex items-center">
-                  <FiCheckCircle className="mr-2" size={18} /> Resolution
-                </h3>
-                <div className="text-sm space-y-2">
+              <div className="card bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-300 overflow-hidden animate-fade-up">
+                <div className="flex items-start gap-4 px-5 pt-5">
+                  <span className="grid place-items-center w-12 h-12 rounded-full bg-green-600 text-white
+                                 shadow-lg shadow-green-600/30 flex-shrink-0 animate-scale-in" aria-hidden="true">
+                    <FiCheckCircle size={24} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-lg font-extrabold text-green-900 leading-snug">
+                      Your complaint has been resolved
+                    </p>
+                    <p className="text-sm text-green-700 mt-0.5">
+                      Thank you for reporting it — here is what was done.
+                    </p>
+                  </div>
+                </div>
+                <div className="text-sm space-y-2 px-5 pb-5 pt-4">
                   {result.resolution.actionTaken && (
                     <div>
                       <span className="text-green-700 block mb-1 font-medium">Action Taken:</span>
@@ -337,6 +348,6 @@ export default function TrackComplaint() {
           <Link to="/map" className="block text-sm text-primary-600 hover:text-primary-800">View Smart Map</Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

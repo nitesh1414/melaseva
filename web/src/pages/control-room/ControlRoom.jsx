@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { complaintAPI, mastersAPI, SOCKET_URL } from '../../services/api';
+import { complaintAPI, mastersAPI } from '../../services/api';
 import { useAuthStore } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from '@react-google-maps/api';
-import { io } from 'socket.io-client';
 import {
   FiAlertCircle, FiClock, FiCheckCircle, FiUsers, FiMapPin,
   FiPhone, FiMessageSquare, FiArrowRight, FiExternalLink
@@ -130,32 +129,7 @@ export default function ControlRoom() {
     refetchInterval: 60000,
   });
 
-  // Socket for real-time updates
-  useEffect(() => {
-    const socket = io(SOCKET_URL || '/', { transports: ['websocket', 'polling'] });
-    socket.on('connect', () => {
-      if (eventId) socket.emit('join_event', eventId);
-    });
-    socket.on('notification', (data) => {
-      // Show toast notification for new complaints
-      if (data.type === 'NEW_COMPLAINT') {
-        toast.success(`New Complaint: ${data.complaintNumber || 'Received'}`, {
-          duration: 5000,
-          icon: '🆕',
-        });
-      }
-      queryClient.invalidateQueries({ queryKey: ['crStats', eventId] });
-      queryClient.invalidateQueries({ queryKey: ['complaintMap', eventId] });
-      // Invalidate all complaint queries for this event
-      queryClient.invalidateQueries({ predicate: (query) => {
-        const key = query.queryKey;
-        return Array.isArray(key) && key[1] === eventId && (
-          key[0] === 'complaints' || key[0] === 'complaint'
-        );
-      }});
-    });
-    return () => socket.disconnect();
-  }, [eventId, queryClient]);
+  // Realtime updates come from the single RealtimeProvider socket in App.jsx.
 
   // Assign complaint mutation
   const assignMutation = useMutation({

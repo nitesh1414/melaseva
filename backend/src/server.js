@@ -114,6 +114,7 @@ app.use('/api/facilities', require('./routes/facilityRoutes'));
 app.use('/api/qr-codes', require('./routes/qrCodeRoutes'));
 app.use('/api/feedback', require('./routes/feedbackRoutes'));
 app.use('/api/masters', require('./routes/masterRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 
 // Favicon — suppress 404 noise from browsers
 app.get('/favicon.ico', (req, res) => res.status(204).end());
@@ -159,8 +160,10 @@ io.on('connection', (socket) => {
   logger.info(`Socket connected: ${socket.id}`);
 
   socket.on('join_event', (eventId) => {
-    socket.join(`event_${eventId}`);
-    logger.info(`Socket ${socket.id} joined event_${eventId}`);
+    const id = eventId && eventId._id ? eventId._id : eventId;
+    if (!id) return;
+    socket.join(`event_${id}`);
+    logger.info(`Socket ${socket.id} joined event_${id}`);
   });
 
   socket.on('join_complaint', (complaintId) => {
@@ -168,7 +171,20 @@ io.on('connection', (socket) => {
   });
 
   socket.on('leave_event', (eventId) => {
-    socket.leave(`event_${eventId}`);
+    const id = eventId && eventId._id ? eventId._id : eventId;
+    if (id) socket.leave(`event_${id}`);
+  });
+
+  // Per-user room — lets a signed-in user receive messages addressed to them
+  // alone (e.g. "your complaint was resolved") wherever they are in the app.
+  socket.on('join_user', (userId) => {
+    if (!userId) return;
+    socket.join(`user_${userId}`);
+    logger.info(`Socket ${socket.id} joined user_${userId}`);
+  });
+
+  socket.on('leave_user', (userId) => {
+    if (userId) socket.leave(`user_${userId}`);
   });
 
   socket.on('disconnect', () => {
